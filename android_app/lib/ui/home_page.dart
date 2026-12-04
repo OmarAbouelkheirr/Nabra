@@ -55,7 +55,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Future<void> _load() async {
     setState(() {
       _phase = _Phase.loading;
-      _status = 'تجهيز الموديل على الجهاز';
+      _status = 'تجهيز الموديل على الجهاز...';
       _failure = null;
     });
     try {
@@ -75,7 +75,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     try {
       await DeviceAudio.startMic();
     } on PlatformException catch (error) {
-      _showMessage(error.message ?? 'تعذّر تشغيل الميكروفون.', openSettings: error.code == 'permission');
+      _showMessage(
+        error.message ?? 'تعذّر تشغيل الميكروفون.',
+        openSettings: error.code == 'permission',
+        icon: error.code == 'permission' ? Icons.mic_off_rounded : Icons.error_outline_rounded,
+      );
       return;
     }
     setState(() {
@@ -112,12 +116,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       await DeviceAudio.cancelMic();
       if (!mounted) return;
       setState(() => _phase = _Phase.ready);
-      _showMessage('المقطع قصير جدًا. سجّل 10 ثواني.');
+      _showMessage('المقطع قصير جدًا. سجّل 10 ثواني.', icon: Icons.timer_outlined);
       return;
     }
     setState(() {
       _phase = _Phase.analyzing;
-      _status = 'بنحلّل التسجيل';
+      _status = 'بنحلّل التسجيل...';
     });
     try {
       final samples = await DeviceAudio.stopMic();
@@ -141,12 +145,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (path == null) return;
     setState(() {
       _phase = _Phase.analyzing;
-      _status = 'بنقرأ الملف';
+      _status = 'بنقرأ الملف الصوتي...';
     });
     try {
       final samples = await DeviceAudio.decode(path);
       if (!mounted) return;
-      setState(() => _status = 'بنحلّل المقطع');
+      setState(() => _status = 'بنحلّل البصمة الصوتية...');
       await _identify(samples);
     } catch (error) {
       if (!mounted) return;
@@ -160,7 +164,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       final prediction = await _engine.identify(samples);
       if (!mounted) return;
       setState(() => _phase = _Phase.ready);
-      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ResultPage(prediction: prediction)));
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => ResultPage(prediction: prediction)),
+      );
     } catch (error) {
       if (!mounted) return;
       setState(() => _phase = _Phase.ready);
@@ -168,15 +174,78 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
-  void _showMessage(String message, {bool openSettings = false}) {
+  void _showMessage(
+    String message, {
+    bool openSettings = false,
+    IconData icon = Icons.info_outline_rounded,
+  }) {
+    final clean = message
+        .replaceFirst('StateError: ', '')
+        .replaceFirst('Exception: ', '')
+        .trim();
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fg = isDark ? scheme.onSurface : scheme.onInverseSurface;
+    final iconBg = isDark
+        ? scheme.errorContainer.withValues(alpha: 0.75)
+        : scheme.primaryContainer.withValues(alpha: 0.25);
+    final iconColor = isDark ? scheme.onErrorContainer : scheme.inversePrimary;
+
     final messenger = ScaffoldMessenger.of(context);
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
       SnackBar(
-        content: Text(message.replaceFirst('StateError: ', '').replaceFirst('Exception: ', '')),
-        action: openSettings
-            ? SnackBarAction(label: 'الإعدادات', onPressed: DeviceAudio.openSettings)
-            : null,
+        duration: Duration(seconds: openSettings ? 5 : 3),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        content: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: iconBg,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, size: 18, color: iconColor),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                clean,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: fg,
+                  height: 1.35,
+                ),
+              ),
+            ),
+            if (openSettings) ...[
+              const SizedBox(width: 8),
+              FilledButton.tonal(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 36),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  textStyle: const TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                onPressed: () {
+                  messenger.hideCurrentSnackBar();
+                  DeviceAudio.openSettings();
+                },
+                child: const Text('الإعدادات'),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -186,6 +255,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final busy = _phase == _Phase.loading || _phase == _Phase.analyzing || _phase == _Phase.recording;
+
     return Scaffold(
       appBar: AppBar(
         title: Row(
@@ -201,38 +271,62 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               ),
             ),
             const SizedBox(width: 10),
-            const Text('مين القارئ؟'),
+            const Text('نَبرة'),
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: 'القرّاء المعروفون',
-            onPressed: _engine.names.isEmpty
-                ? null
-                : () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => RecitersPage(names: _engine.names)),
-                    );
-                  },
-            icon: const Icon(Icons.groups_outlined),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 12),
+            child: TextButton.icon(
+              onPressed: _engine.names.isEmpty
+                  ? null
+                  : () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => RecitersPage(names: _engine.names)),
+                      );
+                    },
+              icon: const Icon(Icons.groups_rounded, size: 20),
+              label: Text(
+                _engine.names.isEmpty ? 'القرّاء' : 'القرّاء (${_engine.names.length})',
+              ),
+            ),
           ),
         ],
       ),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+          padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'تعرّف على القارئ من 10 ثواني، والتسجيل والملف بيتحلّلوا على الجهاز من غير نت.',
-                style: text.bodyLarge?.copyWith(height: 1.55, color: scheme.onSurfaceVariant),
-              ),
-              const SizedBox(height: 20),
               if (_phase == _Phase.failed) ...[
-                Text(_failure ?? 'تعذّر تجهيز الموديل.', style: text.bodyLarge),
-                const SizedBox(height: 16),
-                FilledButton(onPressed: _load, child: const Text('إعادة المحاولة')),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: scheme.errorContainer.withValues(alpha: 0.4),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: scheme.error.withValues(alpha: 0.3)),
+                  ),
+                  child: Column(
+                    children: [
+                      Icon(Icons.error_outline_rounded, size: 42, color: scheme.error),
+                      const SizedBox(height: 12),
+                      Text(
+                        _failure ?? 'تعذّر تجهيز الموديل.',
+                        textAlign: TextAlign.center,
+                        style: text.bodyLarge,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+                FilledButton.icon(
+                  onPressed: _load,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('إعادة المحاولة'),
+                ),
+                const Spacer(),
               ] else if (_phase == _Phase.recording)
                 _RecordingPanel(
                   elapsedMs: _elapsedMs,
@@ -242,58 +336,83 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 )
               else ...[
                 const Spacer(),
-                if (_phase == _Phase.loading || _phase == _Phase.analyzing) ...[
-                  Center(
+                Center(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(32),
+                      border: Border.all(
+                        color: scheme.tertiary.withValues(alpha: 0.32),
+                        width: 1.5,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: scheme.primary.withValues(alpha: 0.2),
+                          blurRadius: 28,
+                          offset: const Offset(0, 12),
+                        ),
+                      ],
+                    ),
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(28),
+                      borderRadius: BorderRadius.circular(30),
                       child: Image.asset(
                         'assets/images/nabra_icon.png',
-                        width: 108,
-                        height: 108,
+                        width: 124,
+                        height: 124,
                         fit: BoxFit.cover,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  Text(_status, textAlign: TextAlign.center, style: text.titleMedium),
-                  const SizedBox(height: 16),
-                  const LinearProgressIndicator(),
-                  const Spacer(),
-                ] else ...[
-                  Center(
-                    child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(32),
-                        boxShadow: [
-                          BoxShadow(
-                            color: scheme.primary.withValues(alpha: 0.22),
-                            blurRadius: 24,
-                            offset: const Offset(0, 10),
-                          ),
-                        ],
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(32),
-                        child: Image.asset(
-                          'assets/images/nabra_icon.png',
-                          width: 132,
-                          height: 132,
-                          fit: BoxFit.cover,
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  'مين القارئ؟',
+                  textAlign: TextAlign.center,
+                  style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'سجّل 10 ثواني من التلاوة أو ارفع ملف صوتي، والتعرّف بيتم بالكامل على جهازك بدون إنترنت.',
+                  textAlign: TextAlign.center,
+                  style: text.bodyMedium?.copyWith(
+                    height: 1.65,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                if (_phase == _Phase.loading || _phase == _Phase.analyzing) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.35)),
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          _status,
+                          textAlign: TextAlign.center,
+                          style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                         ),
-                      ),
+                        const SizedBox(height: 12),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(999),
+                          child: const LinearProgressIndicator(minHeight: 6),
+                        ),
+                      ],
                     ),
                   ),
-                  const Spacer(),
                 ],
+                const Spacer(),
                 FilledButton.icon(
                   onPressed: busy ? null : _record,
-                  icon: const Icon(Icons.mic_none),
+                  icon: const Icon(Icons.mic_rounded),
                   label: const Text('تسجيل 10 ثواني'),
                 ),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: busy ? null : _upload,
-                  icon: const Icon(Icons.audio_file_outlined),
+                  icon: const Icon(Icons.audio_file_rounded),
                   label: const Text('رفع ملف صوتي'),
                 ),
               ],
@@ -325,6 +444,7 @@ class _RecordingPanel extends StatelessWidget {
     final remaining = (10 - elapsedMs / 1000).clamp(0, 10);
     final progress = (elapsedMs / 10000).clamp(0, 1).toDouble();
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
     return Expanded(
       child: Column(
         children: [
@@ -335,37 +455,50 @@ class _RecordingPanel extends StatelessWidget {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                CircularProgressIndicator(
-                  value: progress,
-                  strokeWidth: 8,
-                  backgroundColor: scheme.surfaceContainerHighest,
+                SizedBox.expand(
+                  child: CircularProgressIndicator(
+                    value: progress,
+                    strokeWidth: 9,
+                    strokeCap: StrokeCap.round,
+                    backgroundColor: scheme.surfaceContainerHighest,
+                  ),
                 ),
-                Text(
-                  remaining.ceil().toString(),
-                  style: text.displayMedium?.copyWith(fontWeight: FontWeight.w700),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      remaining.ceil().toString(),
+                      style: text.displayMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    Text(
+                      'ثانية متبقية',
+                      style: text.labelLarge?.copyWith(color: scheme.onSurfaceVariant),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 16),
-          Text('ثواني متبقية', style: text.titleMedium),
           const SizedBox(height: 28),
           if (!reduceMotion)
             SizedBox(
-              height: 48,
+              height: 52,
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   for (var i = 0; i < 24; i++)
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 2),
                         child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 120),
-                          height: 8 + 40 * level * (0.35 + ((i * 17) % 10) / 10),
+                          duration: const Duration(milliseconds: 110),
+                          height: 10 + 42 * level * (0.35 + ((i * 17) % 10) / 10),
                           decoration: BoxDecoration(
                             color: scheme.primary,
-                            borderRadius: BorderRadius.circular(4),
+                            borderRadius: BorderRadius.circular(999),
                           ),
                         ),
                       ),
@@ -374,8 +507,13 @@ class _RecordingPanel extends StatelessWidget {
               ),
             ),
           const Spacer(),
-          FilledButton(onPressed: onStop, child: const Text('إيقاف وتحليل')),
-          TextButton(onPressed: onCancel, child: const Text('إلغاء')),
+          FilledButton.icon(
+            onPressed: onStop,
+            icon: const Icon(Icons.stop_rounded),
+            label: const Text('إيقاف وتحليل الآن'),
+          ),
+          const SizedBox(height: 8),
+          TextButton(onPressed: onCancel, child: const Text('إلغاء التسجيل')),
         ],
       ),
     );
