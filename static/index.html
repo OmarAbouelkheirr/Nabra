@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>مين القارئ؟</title>
+  <title>نَبرة — مين القارئ؟</title>
+  <link rel="icon" type="image/png" href="/static/favicon.png" />
+  <link rel="apple-touch-icon" href="/static/nabra_icon.png" />
   <style>
     :root {
       --bg: #f6f3ec;
@@ -47,6 +49,17 @@
       box-shadow: var(--shadow);
       padding: 36px 28px 28px;
       text-align: center;
+    }
+
+    .app-logo {
+      width: 88px;
+      height: 88px;
+      border-radius: 22px;
+      object-fit: cover;
+      display: block;
+      margin: 0 auto 16px;
+      box-shadow: 0 10px 24px rgba(14, 70, 54, 0.24);
+      border: 1px solid rgba(184, 138, 54, 0.28);
     }
 
     .badge {
@@ -352,6 +365,7 @@
 </head>
 <body>
   <main class="card">
+    <img class="app-logo" src="/static/nabra_icon.png" alt="نَبرة — مين القارئ؟" />
     <div class="badge">تعرّف محلي على الصوت • Speaker Embeddings + SVM</div>
     <h1>مين القارئ؟</h1>
     <p class="subtitle">

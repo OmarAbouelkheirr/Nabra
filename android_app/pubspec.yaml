@@ -61,6 +61,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/images/nabra_icon.png
     - assets/models/campplus.onnx
     - assets/models/svm_ovr.bin
 

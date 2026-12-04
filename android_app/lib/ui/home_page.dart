@@ -188,7 +188,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final busy = _phase == _Phase.loading || _phase == _Phase.analyzing || _phase == _Phase.recording;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('مين القارئ؟'),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.asset(
+                'assets/images/nabra_icon.png',
+                width: 34,
+                height: 34,
+                fit: BoxFit.cover,
+              ),
+            ),
+            const SizedBox(width: 10),
+            const Text('مين القارئ؟'),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'القرّاء المعروفون',
@@ -228,12 +243,48 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               else ...[
                 const Spacer(),
                 if (_phase == _Phase.loading || _phase == _Phase.analyzing) ...[
-                  Text(_status, style: text.titleMedium),
+                  Center(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(28),
+                      child: Image.asset(
+                        'assets/images/nabra_icon.png',
+                        width: 108,
+                        height: 108,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Text(_status, textAlign: TextAlign.center, style: text.titleMedium),
                   const SizedBox(height: 16),
                   const LinearProgressIndicator(),
                   const Spacer(),
-                ] else
+                ] else ...[
+                  Center(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(32),
+                        boxShadow: [
+                          BoxShadow(
+                            color: scheme.primary.withValues(alpha: 0.22),
+                            blurRadius: 24,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(32),
+                        child: Image.asset(
+                          'assets/images/nabra_icon.png',
+                          width: 132,
+                          height: 132,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    ),
+                  ),
                   const Spacer(),
+                ],
                 FilledButton.icon(
                   onPressed: busy ? null : _record,
                   icon: const Icon(Icons.mic_none),
