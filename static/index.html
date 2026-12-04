@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مين القارئ؟</title>
+  <style>
+    :root {
+      --bg: #f6f3ec;
+      --surface: #ffffff;
+      --surface-soft: #faf8f3;
+      --ink: #1c2421;
+      --muted: #5f6c66;
+      --accent: #145a46;
+      --accent-hover: #0e4636;
+      --accent-soft: #e6f2ee;
+      --danger: #a63d2d;
+      --danger-soft: #fbeae7;
+      --border: #e3ddd0;
+      --gold: #b88a36;
+      --shadow: 0 12px 32px rgba(20, 42, 34, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Segoe UI", "Tahoma", "Cairo", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top center, #fdfbf6 0%, var(--bg) 70%);
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 540px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      padding: 36px 28px 28px;
+      text-align: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      font-size: 32px;
+      font-weight: 800;
+      color: var(--ink);
+      margin-bottom: 8px;
+      letter-spacing: -0.3px;
+    }
+
+    .subtitle {
+      font-size: 15px;
+      color: var(--muted);
+      line-height: 1.6;
+      margin-bottom: 28px;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    @media (max-width: 480px) {
+      .actions {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    button, .file-btn {
+      appearance: none;
+      border: none;
+      border-radius: 16px;
+      padding: 16px 18px;
+      font-size: 16px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: transform 0.14s ease, background-color 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+      box-shadow: 0 6px 18px rgba(20, 90, 70, 0.22);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary.recording {
+      background: var(--danger);
+      box-shadow: 0 6px 18px rgba(166, 61, 45, 0.28);
+      animation: pulse 1.4s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(166, 61, 45, 0.35); }
+      50% { box-shadow: 0 0 0 12px rgba(166, 61, 45, 0); }
+    }
+
+    .btn-secondary {
+      background: var(--surface-soft);
+      color: var(--ink);
+      border: 1.5px solid var(--border);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: #f2f7f5;
+      transform: translateY(-1px);
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    .progress-wrap {
+      display: none;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+    }
+
+    .progress-wrap.visible {
+      display: block;
+    }
+
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 10px;
+    }
+
+    .progress-track {
+      height: 8px;
+      background: #e6e1d6;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--gold));
+      border-radius: 999px;
+      transition: width 0.1s linear;
+    }
+
+    .result-box {
+      display: none;
+      border-radius: 18px;
+      padding: 24px 20px;
+      margin-top: 8px;
+      border: 1.5px solid var(--border);
+      background: var(--surface-soft);
+    }
+
+    .result-box.visible {
+      display: block;
+    }
+
+    .result-box.known {
+      background: var(--accent-soft);
+      border-color: #b7dccf;
+    }
+
+    .result-box.unknown {
+      background: var(--danger-soft);
+      border-color: #ebc2bb;
+    }
+
+    .result-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .result-name {
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--ink);
+      margin-bottom: 10px;
+    }
+
+    .result-box.known .result-name {
+      color: var(--accent);
+    }
+
+    .result-box.unknown .result-name {
+      color: var(--danger);
+    }
+
+    .result-meta {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .candidates-wrap {
+      display: none;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px dashed rgba(166, 61, 45, 0.25);
+      text-align: right;
+    }
+
+    .candidates-wrap.visible {
+      display: block;
+    }
+
+    .candidates-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 8px;
+      text-align: center;
+    }
+
+    .candidates-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .candidate-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px solid rgba(166, 61, 45, 0.16);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13.5px;
+    }
+
+    .candidate-rank {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .rank-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: rgba(166, 61, 45, 0.12);
+      color: var(--danger);
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .candidate-score {
+      font-size: 12.5px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      direction: ltr;
+    }
+
+    .error-box {
+      display: none;
+      margin-top: 12px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: var(--danger-soft);
+      color: var(--danger);
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .error-box.visible {
+      display: block;
+    }
+
+    .footer {
+      margin-top: 24px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+
+    .reciters-list {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .reciter-pill {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      color: var(--ink);
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="badge">تعرّف محلي على الصوت • Speaker Embeddings + SVM</div>
+    <h1>مين القارئ؟</h1>
+    <p class="subtitle">
+      سجّل ١٠ ثواني من التلاوة بالمايك أو ارفع ملفًا صوتيًا، ليعرض التطبيق اسم القارئ المرجّح أو «القارئ غير معروف».
+    </p>
+
+    <div class="actions">
+      <button id="micBtn" class="btn-primary" type="button">
+        <span aria-hidden="true">🎙️</span>
+        <span id="micBtnText">اسمع بالمايك</span>
+      </button>
+
+      <label id="uploadLabel" class="btn-secondary file-btn" for="fileInput" role="button" tabindex="0">
+        <span aria-hidden="true">📁</span>
+        <span>اختار ملف صوتي</span>
+      </label>
+      <input id="fileInput" type="file" accept="audio/*" />
+    </div>
+
+    <div id="progressWrap" class="progress-wrap" aria-live="polite">
+      <div class="progress-header">
+        <span id="progressText">جاري التسجيل...</span>
+        <span id="progressTimer">10.0 ث</span>
+      </div>
+      <div class="progress-track">
+        <div id="progressFill" class="progress-fill"></div>
+      </div>
+    </div>
+
+    <section id="resultBox" class="result-box" aria-live="polite">
+      <div class="result-label">النتيجة</div>
+      <div id="resultName" class="result-name">—</div>
+      <div id="resultMeta" class="result-meta"></div>
+      <div id="candidatesWrap" class="candidates-wrap">
+        <div class="candidates-title">أقرب القرّاء المرشّحين (حسب درجة الترجيح)</div>
+        <ol id="candidatesList" class="candidates-list"></ol>
+      </div>
+    </section>
+
+    <div id="errorBox" class="error-box" role="alert"></div>
+
+    <footer class="footer">
+      <div>القرّاء المدرَّب عليهم الموديل حاليًا:</div>
+      <div id="recitersList" class="reciters-list">
+        <span class="reciter-pill">عبدالله كامل</span>
+        <span class="reciter-pill">عبد الباسط عبد الصمد</span>
+        <span class="reciter-pill">محمد صديق المنشاوي</span>
+        <span class="reciter-pill">مشاري العفاسي</span>
+        <span class="reciter-pill">ماهر المعيقلي</span>
+        <span class="reciter-pill">أحمد العجمي</span>
+        <span class="reciter-pill">علي الحذيفي</span>
+        <span class="reciter-pill">فارس عباد</span>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    const RECORD_SECONDS = 10;
+    const micBtn = document.getElementById("micBtn");
+    const micBtnText = document.getElementById("micBtnText");
+    const fileInput = document.getElementById("fileInput");
+    const progressWrap = document.getElementById("progressWrap");
+    const progressText = document.getElementById("progressText");
+    const progressTimer = document.getElementById("progressTimer");
+    const progressFill = document.getElementById("progressFill");
+    const resultBox = document.getElementById("resultBox");
+    const resultName = document.getElementById("resultName");
+    const resultMeta = document.getElementById("resultMeta");
+    const candidatesWrap = document.getElementById("candidatesWrap");
+    const candidatesList = document.getElementById("candidatesList");
+    const errorBox = document.getElementById("errorBox");
+
+    let mediaRecorder = null;
+    let activeStream = null;
+    let timerInterval = null;
+    let autoStopTimeout = null;
+    let isRecording = false;
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.classList.add("visible");
+    }
+
+    function clearError() {
+      errorBox.textContent = "";
+      errorBox.classList.remove("visible");
+    }
+
+    function showResult(data) {
+      resultBox.classList.remove("known", "unknown");
+      resultBox.classList.add("visible", data.is_known ? "known" : "unknown");
+      resultName.textContent = data.reciter_name;
+      const winCount = data.clip_info && data.clip_info.window_count ? data.clip_info.window_count : 1;
+      resultMeta.innerHTML = `
+        <span>درجة الترجيح: <strong>${data.ranking_score}</strong></span>
+        <span>حدّ القبول: <strong>${data.threshold}</strong></span>
+        <span>النوافذ المحللة: <strong>${winCount}</strong></span>
+        <span>زمن التحليل: <strong>${data.elapsed_ms} ms</strong></span>
+      `;
+
+      if (!data.is_known && Array.isArray(data.top_candidates) && data.top_candidates.length > 0) {
+        candidatesList.innerHTML = data.top_candidates
+          .map(
+            (c, idx) => `
+              <li class="candidate-item">
+                <span class="candidate-rank">
+                  <span class="rank-num">${idx + 1}</span>
+                  <span>${c.reciter_name}</span>
+                </span>
+                <span class="candidate-score">${c.ranking_score >= 0 ? "+" : ""}${c.ranking_score}</span>
+              </li>
+            `
+          )
+          .join("");
+        candidatesWrap.classList.add("visible");
+      } else {
+        candidatesWrap.classList.remove("visible");
+        candidatesList.innerHTML = "";
+      }
+    }
+
+    function setBusy(busy, message = "") {
+      micBtn.disabled = busy && !isRecording;
+      fileInput.disabled = busy;
+      if (busy && !isRecording) {
+        progressWrap.classList.add("visible");
+        progressText.textContent = message || "جاري التحليل...";
+        progressTimer.textContent = "";
+        progressFill.style.width = "100%";
+      } else if (!isRecording) {
+        progressWrap.classList.remove("visible");
+        progressFill.style.width = "0%";
+      }
+    }
+
+    async function sendAudioForPrediction(blob, filename, source) {
+      clearError();
+      setBusy(true, "جاري تحليل الصوت...");
+      try {
+        const formData = new FormData();
+        formData.append("file", blob, filename);
+        formData.append("source", source);
+
+        const resp = await fetch("/api/predict", {
+          method: "POST",
+          body: formData,
+        });
+        const payload = await resp.json();
+        if (!resp.ok) {
+          throw new Error(payload.detail || "حدث خطأ أثناء التحليل.");
+        }
+        showResult(payload);
+      } catch (err) {
+        showError(err.message || "تعذّر الاتصال بالخادم المحلي.");
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    function stopRecording() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      if (autoStopTimeout) {
+        clearTimeout(autoStopTimeout);
+        autoStopTimeout = null;
+      }
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        mediaRecorder.stop();
+      }
+      isRecording = false;
+      micBtn.classList.remove("recording");
+      micBtnText.textContent = "اسمع بالمايك";
+    }
+
+    async function startRecording() {
+      clearError();
+      resultBox.classList.remove("visible");
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showError("المتصفح لا يدعم التسجيل من الميكروفون. جرّب رفع ملف صوتي.");
+        return;
+      }
+
+      try {
+        activeStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false,
+          },
+        });
+      } catch (err) {
+        showError("لم يتم منح إذن الميكروفون. يرجى السماح بالوصول للميكروفون والمحاولة مجددًا.");
+        return;
+      }
+
+      const chunks = [];
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : (MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "");
+
+      mediaRecorder = mimeType
+        ? new MediaRecorder(activeStream, { mimeType })
+        : new MediaRecorder(activeStream);
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunks.push(e.data);
+      };
+
+      mediaRecorder.onstop = async () => {
+        if (activeStream) {
+          activeStream.getTracks().forEach((t) => t.stop());
+          activeStream = null;
+        }
+        const ext = (mediaRecorder.mimeType || "").includes("ogg") ? "ogg" : "webm";
+        const audioBlob = new Blob(chunks, { type: mediaRecorder.mimeType || "audio/webm" });
+        await sendAudioForPrediction(audioBlob, `mic_recording.${ext}`, "mic");
+      };
+
+      isRecording = true;
+      micBtn.classList.add("recording");
+      micBtnText.textContent = "إيقاف وتحليل الآن";
+      fileInput.disabled = true;
+
+      progressWrap.classList.add("visible");
+      progressText.textContent = "جاري الاستماع بالمايك...";
+      progressFill.style.width = "0%";
+      progressTimer.textContent = `${RECORD_SECONDS.toFixed(1)} ث`;
+
+      const startedAt = Date.now();
+      mediaRecorder.start();
+
+      timerInterval = setInterval(() => {
+        const elapsed = (Date.now() - startedAt) / 1000;
+        const remaining = Math.max(0, RECORD_SECONDS - elapsed);
+        const pct = Math.min(100, (elapsed / RECORD_SECONDS) * 100);
+        progressFill.style.width = `${pct}%`;
+        progressTimer.textContent = `${remaining.toFixed(1)} ث`;
+      }, 100);
+
+      autoStopTimeout = setTimeout(() => {
+        stopRecording();
+      }, RECORD_SECONDS * 1000);
+    }
+
+    micBtn.addEventListener("click", () => {
+      if (isRecording) {
+        stopRecording();
+      } else {
+        startRecording();
+      }
+    });
+
+    fileInput.addEventListener("change", async (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      resultBox.classList.remove("visible");
+      await sendAudioForPrediction(file, file.name, "upload");
+      fileInput.value = "";
+    });
+
+    // Keep footer reciters synced with the loaded model
+    fetch("/api/health")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((info) => {
+        if (info && Array.isArray(info.known_reciters) && info.known_reciters.length > 0) {
+          const listEl = document.getElementById("recitersList");
+          listEl.innerHTML = info.known_reciters
+            .map((name) => `<span class="reciter-pill">${name}</span>`)
+            .join("");
+        }
+      })
+      .catch(() => {});
+  </script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Large trained models, embedding caches, and downloaded ONNX encoders
+models/*.joblib
+models/embedding_cache/
+models/speaker_encoder/
+android_app/assets/models/*.onnx
+android_app/assets/models/*.bin
+
+# Downloaded third-party binary archives and prebuilt native .so libraries
+android_app/third_party/archives/
+android_app/third_party/**/jniLibs/
+*.tar.gz
+*.apk
+*.aab
+
+# Flutter & Android build/IDE artifacts
+android_app/build/
+android_app/.dart_tool/
+android_app/.idea/
+android_app/.flutter-plugins
+android_app/.flutter-plugins-dependencies
+android_app/*.iml
+android_app/android/.gradle/
+android_app/android/local.properties
+android_app/android/build/
+android_app/android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log

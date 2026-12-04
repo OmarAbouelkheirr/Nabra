@@ -1,0 +1,206 @@
+{
+  "audio_root": "D:/صوتيات/القرآن الكريم",
+  "reciters": [
+    {
+      "name": "عبدالله كامل",
+      "folder": "عبدالله كامل",
+      "role": "known"
+    },
+    {
+      "name": "عبد الباسط عبد الصمد",
+      "folder": "عبد الباسط",
+      "role": "known"
+    },
+    {
+      "name": "محمد صديق المنشاوي",
+      "folder": "المنشاوي",
+      "role": "known"
+    },
+    {
+      "name": "مشاري العفاسي",
+      "folder": "مشاري راشد",
+      "role": "known"
+    },
+    {
+      "name": "ماهر المعيقلي",
+      "folder": "ماهر المعيقلى",
+      "role": "known"
+    },
+    {
+      "name": "أحمد العجمي",
+      "folder": "احمد العجمي",
+      "role": "known"
+    },
+    {
+      "name": "علي الحذيفي",
+      "folder": "الحذيفي",
+      "role": "known"
+    },
+    {
+      "name": "فارس عباد",
+      "folder": "فارس عباد",
+      "role": "known"
+    },
+    {
+      "name": "إدريس أبكر",
+      "folder": "إدريس ابكر",
+      "role": "known"
+    },
+    {
+      "name": "رعد الكردي",
+      "folder": "رعد الكردي",
+      "role": "known"
+    },
+    {
+      "name": "حسن صالح",
+      "folder": "الشيخ حسن صالح",
+      "role": "known"
+    },
+    {
+      "name": "محمد سعد",
+      "folder": "الشيخ محمد سعد",
+      "role": "known"
+    },
+    {
+      "name": "ياسر القحطاني",
+      "folder": "ياسر القحطاني",
+      "role": "known"
+    },
+    {
+      "name": "سعد الغامدي",
+      "folder": "سعد الغامدى",
+      "role": "known"
+    },
+    {
+      "name": "محمد الطبلاوي",
+      "folder": "الطبلاوي",
+      "role": "known",
+      "split_mode": "by_file"
+    },
+    {
+      "name": "محمد جبريل",
+      "folder": "محمد جبريل",
+      "role": "known",
+      "split_mode": "by_file"
+    },
+    {
+      "name": "الطنطاوي",
+      "folder": "الطنطاوى",
+      "role": "known",
+      "split_mode": "by_file"
+    },
+    {
+      "name": "محمد الليثي",
+      "folder": "محمد الليثي",
+      "role": "known",
+      "split_mode": "by_file"
+    },
+    {
+      "name": "رأفت حسين",
+      "folder": "رأفت حسين",
+      "role": "known",
+      "split_mode": "by_file"
+    },
+    {
+      "name": "السيد متولي",
+      "folder": "السيد متولي",
+      "role": "known",
+      "split_mode": "by_file"
+    },
+    {
+      "name": "حجاج الهنداوي",
+      "folder": "حجاج الهنداوى",
+      "role": "known",
+      "split_mode": "by_file"
+    },
+    {
+      "name": "راغب مصطفى غلوش",
+      "folder": "راغب مصطفى غلوش",
+      "role": "known",
+      "split_mode": "by_file"
+    },
+    {
+      "name": "السيد السعيد",
+      "folder": "السيد السعيد",
+      "role": "known",
+      "split_mode": "by_file"
+    },
+    {
+      "name": "محمد السيد ضيف",
+      "folder": "محمد السيد ضيف",
+      "role": "known",
+      "split_mode": "by_file"
+    },
+    {
+      "name": "محمد حامد السلكاوي",
+      "folder": "محمد حامد السلكاوى",
+      "role": "known",
+      "split_mode": "by_file"
+    },
+    {
+      "name": "أبو الوفا الصعيدي",
+      "folder": "ابو الوفا  الصعيدى",
+      "role": "known",
+      "split_mode": "by_file"
+    },
+    {
+      "name": "عبد الفتاح الطاروطي",
+      "folder": "الطاروطي",
+      "role": "known",
+      "split_mode": "by_file"
+    },
+    {
+      "name": "أحمد أبو المعاطي",
+      "folder": "احمد ابو المعاطى",
+      "role": "known",
+      "split_mode": "by_file"
+    },
+    {
+      "name": "مصطفى إسماعيل",
+      "file": "قصار الصور مصطفى اسماعيل.mp3",
+      "folder": "قصار الصور مصطفى اسماعيل.mp3",
+      "role": "known",
+      "split_mode": "single_file"
+    },
+    {
+      "name": "محمود خليل الحصري",
+      "folder": "الحصري",
+      "role": "unknown_val"
+    },
+    {
+      "name": "ياسر الدوسري",
+      "folder": "ياسر الدوسري",
+      "role": "unknown_test"
+    }
+  ],
+  "splits": {
+    "train": [19, 36, 50, 55, 67, 71, 72, 73, 75, 76, 78],
+    "val": [79, 85],
+    "test": [88, 89]
+  },
+  "audio": {
+    "sample_rate": 16000,
+    "channels": 1,
+    "segment_sec": 10.0,
+    "ablation_segment_sec": 5.0,
+    "min_rms": 0.008,
+    "min_active_ratio": 0.35,
+    "active_frame_rms": 0.005,
+    "max_segments_per_surah_reciter": 18,
+    "min_segments_per_surah_reciter": 4
+  },
+  "feature_backend": "speaker_embedding",
+  "speaker_encoder_model": "models/speaker_encoder/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx",
+  "mfcc": {
+    "n_mfcc": 20,
+    "n_fft": 512,
+    "hop_length": 160,
+    "win_length": 400
+  },
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8767
+  },
+  "unknown_label": "القارئ غير معروف",
+  "random_seed": 42
+}
