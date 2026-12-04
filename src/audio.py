@@ -641,22 +641,38 @@ def _get_speaker_extractor(model_path: str | Path, num_threads: int = 2) -> Any:
     return extractor
 
 
-def extract_speaker_embedding(samples: np.ndarray, cfg: dict[str, Any]) -> np.ndarray:
-    """
-    Extract L2-normalized 256-dim neural speaker embedding using local WeSpeaker ResNet34 ONNX model.
-    Invariant to microphone/speaker EQ, YouTube compression, room reverb, and recitation style.
-    """
+def get_speaker_encoder_paths(cfg: dict[str, Any]) -> list[Path]:
+    """Return resolved speaker encoder ONNX paths (supports single or multi-encoder fusion)."""
     from .config import PROJECT_ROOT
 
-    sr = int(cfg["audio"]["sample_rate"])
-    rel_model = cfg.get(
-        "speaker_encoder_model",
-        "models/speaker_encoder/wespeaker_en_voxceleb_resnet34_LM.onnx",
-    )
-    model_path = Path(rel_model)
-    if not model_path.is_absolute():
-        model_path = PROJECT_ROOT / model_path
+    raw_models = cfg.get("speaker_encoder_models")
+    if isinstance(raw_models, list) and raw_models:
+        entries = [str(m) for m in raw_models]
+    else:
+        entries = [
+            str(
+                cfg.get(
+                    "speaker_encoder_model",
+                    "models/speaker_encoder/wespeaker_en_voxceleb_resnet34_LM.onnx",
+                )
+            )
+        ]
 
+    resolved: list[Path] = []
+    for entry in entries:
+        p = Path(entry)
+        if not p.is_absolute():
+            p = PROJECT_ROOT / p
+        resolved.append(p)
+    return resolved
+
+
+def extract_single_speaker_embedding(
+    samples: np.ndarray,
+    sample_rate: int,
+    model_path: str | Path,
+) -> np.ndarray:
+    """Extract an L2-normalized neural speaker embedding from a single ONNX encoder."""
     extractor = _get_speaker_extractor(model_path)
 
     y = samples.astype(np.float32, copy=False)
@@ -665,11 +681,29 @@ def extract_speaker_embedding(samples: np.ndarray, cfg: dict[str, Any]) -> np.nd
     y = (y * (0.1 / rms)).astype(np.float32)
 
     stream = extractor.create_stream()
-    stream.accept_waveform(sample_rate=sr, waveform=y.tolist())
+    stream.accept_waveform(sample_rate=sample_rate, waveform=y.tolist())
     stream.input_finished()
     emb = np.asarray(extractor.compute(stream), dtype=np.float64)
     norm = float(np.linalg.norm(emb)) + 1e-12
     return emb / norm
+
+
+def extract_speaker_embedding(samples: np.ndarray, cfg: dict[str, Any]) -> np.ndarray:
+    """
+    Extract L2-normalized neural speaker embedding using one or multiple ONNX speaker encoders
+    (e.g., 3D-Speaker CAM++ 512-d + WeSpeaker ResNet34-LM 256-d -> L2-normalized 768-d fusion).
+    Each encoder embedding is L2-normalized independently before concatenation so every encoder
+    contributes equally to cosine geometry.
+    """
+    sr = int(cfg["audio"]["sample_rate"])
+    model_paths = get_speaker_encoder_paths(cfg)
+    if len(model_paths) == 1:
+        return extract_single_speaker_embedding(samples, sr, model_paths[0])
+
+    parts = [extract_single_speaker_embedding(samples, sr, mp) for mp in model_paths]
+    fused = np.concatenate(parts, axis=0)
+    norm = float(np.linalg.norm(fused)) + 1e-12
+    return fused / norm
 
 
 def extract_features(samples: np.ndarray, cfg: dict[str, Any]) -> np.ndarray:

@@ -191,6 +191,10 @@
   },
   "feature_backend": "speaker_embedding",
   "speaker_encoder_model": "models/speaker_encoder/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx",
+  "speaker_encoder_models": [
+    "models/speaker_encoder/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx",
+    "models/speaker_encoder/wespeaker_en_voxceleb_resnet34_LM.onnx"
+  ],
   "mfcc": {
     "n_mfcc": 20,
     "n_fft": 512,
