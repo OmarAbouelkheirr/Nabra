@@ -32,8 +32,10 @@ android {
         versionName = flutter.versionName
     }
 
-    androidResources {
-        noCompress += listOf("onnx", "bin")
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
 
     lint {
