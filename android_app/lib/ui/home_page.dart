@@ -271,7 +271,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               ),
             ),
             const SizedBox(width: 10),
-            const Text('نَبرة'),
+            const Text('نبرة'),
           ],
         ),
         actions: [
@@ -365,7 +365,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 ),
                 const SizedBox(height: 24),
                 Text(
-                  'مين القارئ؟',
+                  'نبرة',
                   textAlign: TextAlign.center,
                   style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
                 ),

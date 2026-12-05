@@ -19,7 +19,7 @@ from .audio import (
 from .config import PROJECT_ROOT, load_config
 from .train_eval import compute_knn_scores, compute_svm_ranking_scores
 
-app = FastAPI(title="مين القارئ؟ — Quran Reciter Identification", version="1.0.0")
+app = FastAPI(title="نبرة — Quran Reciter Identification", version="1.0.0")
 
 STATIC_DIR = PROJECT_ROOT / "static"
 MODELS_DIR = PROJECT_ROOT / "models"
