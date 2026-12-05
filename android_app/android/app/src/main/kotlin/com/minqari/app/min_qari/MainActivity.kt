@@ -137,13 +137,23 @@ class MainActivity : FlutterActivity() {
             result.error("mic", "الميكروفون غير متاح.", null)
             return
         }
-        val audio = AudioRecord(
-            MediaRecorder.AudioSource.MIC,
+        var audio = AudioRecord(
+            MediaRecorder.AudioSource.VOICE_RECOGNITION,
             16000,
             AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT,
             max(minBuffer, 3200) * 2,
         )
+        if (audio.state != AudioRecord.STATE_INITIALIZED) {
+            audio.release()
+            audio = AudioRecord(
+                MediaRecorder.AudioSource.MIC,
+                16000,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+                max(minBuffer, 3200) * 2,
+            )
+        }
         if (audio.state != AudioRecord.STATE_INITIALIZED) {
             audio.release()
             result.error("mic", "تعذّر تشغيل الميكروفون.", null)
@@ -155,7 +165,7 @@ class MainActivity : FlutterActivity() {
         recorder = audio
         audio.startRecording()
         recordThread = Thread {
-            val buffer = ShortArray(1600)
+            val buffer = ShortArray(640)
             while (recording) {
                 val count = audio.read(buffer, 0, buffer.size)
                 if (count <= 0) continue
