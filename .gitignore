@@ -15,6 +15,7 @@ android_app/assets/models/*.bin
 # Downloaded third-party binary archives and prebuilt native .so libraries
 android_app/third_party/archives/
 android_app/third_party/**/jniLibs/
+android_app/third_party/**/pubspec.lock
 *.tar.gz
 *.apk
 *.aab

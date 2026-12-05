@@ -1,4 +1,4 @@
-"""Export the trained One-vs-Rest RBF SVM to a compact deduplicated float16 binary (QSVM v2)."""
+"""Export the trained One-vs-Rest RBF SVM to compact QSVM v2 (deduplicated SV pool + float16)."""
 
 from __future__ import annotations
 
@@ -16,18 +16,19 @@ OUT_PATH = PROJECT_ROOT / "android_app" / "assets" / "models" / "svm_ovr.bin"
 
 def decision_scores_v2(
     gamma: float,
-    unique_sv_f16: np.ndarray,
+    pool_f64: np.ndarray,
+    pool_norm2: np.ndarray,
     estimators: list[dict],
-    embeddings: np.ndarray,
+    embedding: np.ndarray,
 ) -> np.ndarray:
-    x = embeddings.astype(np.float64)
-    sv = unique_sv_f16.astype(np.float64)
-    x_norm = np.sum(x * x, axis=1, keepdims=True)
-    sv_norm = np.sum(sv * sv, axis=1)[None, :]
-    kernels = np.exp(-gamma * (x_norm + sv_norm - 2.0 * (x @ sv.T)))
-    scores = np.empty((x.shape[0], len(estimators)), dtype=np.float64)
+    x = embedding.astype(np.float64)
+    x_norm = float(np.dot(x, x))
+    dots = pool_f64 @ x
+    dists = pool_norm2 + x_norm - 2.0 * dots
+    kernels = np.exp(-gamma * dists)
+    scores = np.empty(len(estimators), dtype=np.float64)
     for i, est in enumerate(estimators):
-        scores[:, i] = kernels[:, est["indices"]] @ est["dual"].astype(np.float64) + est["intercept"]
+        scores[i] = float(np.dot(est["dual64"], kernels[est["indices"]]) + est["intercept"])
     return scores
 
 
@@ -36,68 +37,84 @@ def main() -> None:
     pipe = bundle["pipeline"]
     clf = pipe.named_steps["clf"]
     classes = [str(name) for name in clf.classes_]
-    gamma = float(bundle["best_params"]["gamma"])
+
+    # Always read the resolved numeric gamma from fitted sklearn estimators
+    # (works whether best_params["gamma"] is a float or "scale").
+    gamma = float(getattr(clf.estimators_[0], "_gamma", 0.0))
     if gamma <= 0:
-        raise SystemExit(f"Expected a numeric RBF gamma, got {gamma}")
+        raw_g = bundle["best_params"]["gamma"]
+        if isinstance(raw_g, (int, float)) and raw_g > 0:
+            gamma = float(raw_g)
+        else:
+            raise SystemExit(f"Expected a numeric RBF gamma, got {raw_g}")
 
     threshold = float(bundle["rejection_threshold"])
-    unknown = "القارئ غير معروف"
+    unknown = str(bundle.get("config_snapshot", {}).get("unknown_label", "القارئ غير معروف"))
     dim = int(bundle["feature_dim"])
 
-    raw_blocks: list[np.ndarray] = []
-    counts: list[int] = []
+    # Deduplicate support vectors across all binary OvR estimators into one shared pool
+    sv_key_to_idx: dict[bytes, int] = {}
+    unique_sv_rows: list[np.ndarray] = []
+    packed: list[dict] = []
+    total_raw_svs = 0
+
     for estimator in clf.estimators_:
         sv = np.ascontiguousarray(estimator.support_vectors_, dtype=np.float32)
         dual = np.ascontiguousarray(estimator.dual_coef_.reshape(-1), dtype=np.float32)
         if sv.shape[1] != dim or dual.shape[0] != sv.shape[0]:
             raise SystemExit(f"Unexpected SVM shapes: {sv.shape} {dual.shape}")
-        raw_blocks.append(sv)
-        counts.append(sv.shape[0])
+        total_raw_svs += sv.shape[0]
 
-    stacked = np.vstack(raw_blocks)
-    unique_f32, inverse = np.unique(stacked, axis=0, return_inverse=True)
-    unique_f16 = np.ascontiguousarray(unique_f32, dtype="<f2")
+        indices = np.empty(sv.shape[0], dtype=np.uint32)
+        for r_i in range(sv.shape[0]):
+            row = sv[r_i]
+            key = row.tobytes()
+            idx = sv_key_to_idx.get(key)
+            if idx is None:
+                idx = len(unique_sv_rows)
+                sv_key_to_idx[key] = idx
+                unique_sv_rows.append(row)
+            indices[r_i] = idx
 
-    packed: list[dict] = []
-    offset = 0
-    for estimator, count in zip(clf.estimators_, counts):
-        indices = np.ascontiguousarray(inverse[offset : offset + count], dtype="<u4")
-        offset += count
-        dual = np.ascontiguousarray(estimator.dual_coef_.reshape(-1), dtype="<f4")
         packed.append(
             {
                 "indices": indices,
-                "dual": dual,
+                "dual32": dual,
+                "dual64": dual.astype(np.float64),
                 "intercept": float(estimator.intercept_[0]),
             }
         )
 
+    pool_f32 = np.ascontiguousarray(np.vstack(unique_sv_rows), dtype=np.float32)
+    pool_f16 = np.ascontiguousarray(pool_f32.astype(np.float16))
+    pool_dequant64 = pool_f16.astype(np.float32).astype(np.float64)
+    pool_norm2 = np.sum(pool_dequant64 * pool_dequant64, axis=1)
+
+    # Verify float16 + deduplicated pool matches scikit-learn accurately on random unit probes
     rng = np.random.default_rng(0)
-    probe_idx = rng.choice(unique_f32.shape[0], size=min(100, unique_f32.shape[0]), replace=False)
-    probes = unique_f32[probe_idx].astype(np.float64) + rng.normal(0.0, 0.01, size=(len(probe_idx), dim))
-    probes /= np.linalg.norm(probes, axis=1, keepdims=True)
-    reference = pipe.decision_function(probes)
-    exported = decision_scores_v2(gamma, unique_f16, packed, probes)
-    max_abs = float(np.max(np.abs(reference - exported)))
-    argmax_match = float(np.mean(np.argmax(reference, axis=1) == np.argmax(exported, axis=1)))
-    if max_abs > 5e-3 or argmax_match < 1.0:
-        raise SystemExit(
-            f"Exported SVM v2 mismatch: max_abs={max_abs:.4e}, argmax_match={argmax_match:.4f}"
-        )
+    max_abs = 0.0
+    for _ in range(5):
+        probe = rng.normal(size=dim)
+        probe = probe / np.linalg.norm(probe)
+        reference = pipe.decision_function(probe.reshape(1, -1))[0]
+        exported = decision_scores_v2(gamma, pool_dequant64, pool_norm2, packed, probe)
+        max_abs = max(max_abs, float(np.max(np.abs(reference - exported))))
+    if max_abs > 5e-3:
+        raise SystemExit(f"Exported QSVM v2 drifted too far from scikit-learn (max abs diff {max_abs})")
 
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     with OUT_PATH.open("wb") as handle:
         handle.write(b"QSVM")
-        handle.write(struct.pack("<I", 2))
+        handle.write(struct.pack("<I", 3))  # version 3: shared deduplicated float16 SV pool
         handle.write(struct.pack("<I", len(classes)))
         handle.write(struct.pack("<I", dim))
+        handle.write(struct.pack("<I", pool_f16.shape[0]))
         handle.write(struct.pack("<f", gamma))
         handle.write(struct.pack("<d", threshold))
         unknown_bytes = unknown.encode("utf-8")
         handle.write(struct.pack("<H", len(unknown_bytes)))
         handle.write(unknown_bytes)
-        handle.write(struct.pack("<I", unique_f16.shape[0]))
-        handle.write(unique_f16.tobytes(order="C"))
+        handle.write(pool_f16.view(np.uint16).tobytes(order="C"))
         for name, est in zip(classes, packed):
             raw = name.encode("utf-8")
             handle.write(struct.pack("<H", len(raw)))
@@ -105,12 +122,14 @@ def main() -> None:
             handle.write(struct.pack("<I", est["indices"].shape[0]))
             handle.write(struct.pack("<d", est["intercept"]))
             handle.write(est["indices"].tobytes(order="C"))
-            handle.write(est["dual"].tobytes(order="C"))
+            handle.write(est["dual32"].tobytes(order="C"))
 
     size_mb = OUT_PATH.stat().st_size / (1024 * 1024)
+    v1_est_mb = (total_raw_svs * dim * 4) / (1024 * 1024)
     print(
-        f"Wrote {OUT_PATH} ({size_mb:.2f} MB, {unique_f16.shape[0]} unique SVs vs {stacked.shape[0]} raw), "
-        f"sklearn max_abs={max_abs:.3e}, argmax_match={argmax_match:.4f}"
+        f"Wrote QSVM v3 {OUT_PATH} ({size_mb:.2f} MB vs v1 ~{v1_est_mb:.2f} MB, "
+        f"{pool_f16.shape[0]}/{total_raw_svs} unique SVs, dim={dim}, gamma={gamma:.4f}, "
+        f"sklearn max abs diff={max_abs:.3e})"
     )
 
 

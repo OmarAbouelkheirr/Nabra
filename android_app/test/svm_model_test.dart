@@ -12,7 +12,7 @@ void main() {
 
     final bytes = file.readAsBytesSync();
     final model = SvmModel.parse(bytes);
-    expect(model.dim, 512);
+    expect(model.dim, 768);
     expect(model.names.length, 29);
 
     final probe = Float32List(model.dim);

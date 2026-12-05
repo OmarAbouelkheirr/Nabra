@@ -16,12 +16,16 @@ class ReciterEngine {
 
   Future<void> start() async {
     final support = await getApplicationSupportDirectory();
-    final encoder = await _materialize('assets/models/campplus.onnx', File('${support.path}/campplus.onnx'));
+    final campplus = await _materialize('assets/models/campplus.onnx', File('${support.path}/campplus.onnx'));
+    final resnet34 = await _materialize('assets/models/resnet34.onnx', File('${support.path}/resnet34.onnx'));
     final svm = await _materialize('assets/models/svm_ovr.bin', File('${support.path}/svm_ovr.bin'));
     final receive = ReceivePort();
     await Isolate.spawn(reciterWorker, receive.sendPort);
     _worker = await receive.first as SendPort;
-    final ready = await _call('init', [svm.path, encoder.path]);
+    final ready = await _call('init', [
+      svm.path,
+      [campplus.path, resnet34.path],
+    ]);
     names = (ready['names'] as List).cast<String>();
     unknownLabel = ready['unknown'] as String;
     threshold = (ready['threshold'] as num).toDouble();

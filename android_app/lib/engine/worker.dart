@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:sherpa_onnx/sherpa_onnx.dart';
@@ -12,7 +13,7 @@ void reciterWorker(SendPort mainSend) {
   final inbox = ReceivePort();
   mainSend.send(inbox.sendPort);
   SvmModel? model;
-  SpeakerEmbeddingExtractor? extractor;
+  List<SpeakerEmbeddingExtractor>? extractors;
 
   inbox.listen((message) {
     final reply = message[0] as SendPort;
@@ -21,14 +22,19 @@ void reciterWorker(SendPort mainSend) {
       if (command == 'init') {
         initBindings();
         model = SvmModel.parse(Uint8List.fromList(File(message[2] as String).readAsBytesSync()));
-        extractor = SpeakerEmbeddingExtractor(
-          config: SpeakerEmbeddingExtractorConfig(
-            model: message[3] as String,
-            numThreads: 2,
-            debug: false,
-            provider: 'cpu',
-          ),
-        );
+        final rawPaths = message[3];
+        final encoderPaths = rawPaths is List ? rawPaths.cast<String>() : <String>[rawPaths as String];
+        extractors = <SpeakerEmbeddingExtractor>[
+          for (final encoderPath in encoderPaths)
+            SpeakerEmbeddingExtractor(
+              config: SpeakerEmbeddingExtractorConfig(
+                model: encoderPath,
+                numThreads: 2,
+                debug: false,
+                provider: 'cpu',
+              ),
+            ),
+        ];
         reply.send({
           'ok': true,
           'names': model!.names,
@@ -39,14 +45,14 @@ void reciterWorker(SendPort mainSend) {
       }
       if (command == 'predict') {
         final currentModel = model;
-        final currentExtractor = extractor;
-        if (currentModel == null || currentExtractor == null) {
+        final currentExtractors = extractors;
+        if (currentModel == null || currentExtractors == null || currentExtractors.isEmpty) {
           throw StateError('الموديل لسه ما تجهّزش.');
         }
         final bytes = (message[2] as TransferableTypedData).materialize().asUint8List();
         final aligned = Uint8List.fromList(bytes);
         final samples = aligned.buffer.asFloat32List();
-        reply.send({'ok': true, 'prediction': _predict(currentExtractor, currentModel, samples)});
+        reply.send({'ok': true, 'prediction': _predict(currentExtractors, currentModel, samples)});
         return;
       }
       reply.send({'ok': false, 'error': 'أمر غير معروف.'});
@@ -56,8 +62,7 @@ void reciterWorker(SendPort mainSend) {
   });
 }
 
-Float32List _extractEmbedding(SpeakerEmbeddingExtractor extractor, Float32List samples) {
-  final wave = normalizeForEncoder(samples);
+Float32List _extractSingleEmbedding(SpeakerEmbeddingExtractor extractor, Float32List wave) {
   final stream = extractor.createStream();
   try {
     stream.acceptWaveform(samples: wave, sampleRate: sampleRate);
@@ -72,15 +77,45 @@ Float32List _extractEmbedding(SpeakerEmbeddingExtractor extractor, Float32List s
   }
 }
 
+const List<double> _dualEncoderWeights = [0.75, 0.25];
+
+Float32List _extractEmbedding(List<SpeakerEmbeddingExtractor> extractors, Float32List samples) {
+  final wave = normalizeForEncoder(samples);
+  if (extractors.length == 1) {
+    return _extractSingleEmbedding(extractors.first, wave);
+  }
+  final parts = <Float32List>[
+    for (final extractor in extractors) _extractSingleEmbedding(extractor, wave),
+  ];
+  var totalDim = 0;
+  for (final part in parts) {
+    totalDim += part.length;
+  }
+  final fused = Float32List(totalDim);
+  var offset = 0;
+  for (var i = 0; i < parts.length; i++) {
+    final part = parts[i];
+    final weight = (parts.length == _dualEncoderWeights.length)
+        ? _dualEncoderWeights[i]
+        : (1.0 / parts.length);
+    final scale = math.sqrt(weight);
+    for (var j = 0; j < part.length; j++) {
+      fused[offset + j] = (part[j] * scale).toDouble();
+    }
+    offset += part.length;
+  }
+  return l2Normalize(fused);
+}
+
 Map<String, Object?> _predict(
-  SpeakerEmbeddingExtractor extractor,
+  List<SpeakerEmbeddingExtractor> extractors,
   SvmModel model,
   Float32List samples,
 ) {
   final started = DateTime.now();
   final prepared = prepareWindows(samples);
   final embeddings = <Float32List>[
-    for (final window in prepared.windows) _extractEmbedding(extractor, window.samples),
+    for (final window in prepared.windows) _extractEmbedding(extractors, window.samples),
   ];
 
   final List<SvmScore> ranked;

@@ -1,5 +1,5 @@
 name: min_qari
-description: "مين القارئ؟ — تعرّف أوفلاين على قارئ القرآن من 10 ثواني."
+description: "نبرة — تعرّف أوفلاين على قارئ القرآن من 10 ثواني."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -63,6 +63,7 @@ flutter:
   assets:
     - assets/images/nabra_icon.png
     - assets/models/campplus.onnx
+    - assets/models/resnet34.onnx
     - assets/models/svm_ovr.bin
 
   fonts:
