@@ -14,6 +14,11 @@
 ![Reciters](https://img.shields.io/badge/Reciters-31-blue)
 ![Quran](https://img.shields.io/badge/Quran-114%20Surahs-26734D)
 
+## Demo & Download
+
+- **Watch Demo Video:** [Nabra Offline Demo (Google Drive)](https://drive.google.com/file/d/1Li4O_cZ82DCyJn3Tnwp_GUWMsZrE7Rtb/view?usp=sharing)
+- **Download Android APK (ARM64):** [app-release.apk (Google Drive)](https://drive.google.com/file/d/1T7oTxwTxZEjLTN5hump6Soc8nfNIRNml/view?usp=sharing)
+
 ## Overview
 
 Nabra started as an applied Machine Learning project addressing a simple question: **who is reciting the Quran, and which passage is being recited?**
