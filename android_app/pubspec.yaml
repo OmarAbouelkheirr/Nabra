@@ -65,11 +65,20 @@ flutter:
     - assets/models/campplus.onnx
     - assets/models/resnet34.onnx
     - assets/models/svm_ovr.bin
+    - assets/models/quran_asr/model.int8.onnx
+    - assets/models/quran_asr/tokens.txt
+    - assets/models/quran_asr/model_manifest.json
+    - assets/models/quran_asr/LICENSE
+    - assets/quran/quran.json
+    - assets/quran/source_metadata.json
 
   fonts:
     - family: Cairo
       fonts:
         - asset: assets/fonts/Cairo.ttf
+    - family: AmiriQuran
+      fonts:
+        - asset: assets/fonts/AmiriQuran-Regular.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

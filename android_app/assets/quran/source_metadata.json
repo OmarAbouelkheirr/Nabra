@@ -1,0 +1,12 @@
+{
+  "source": "Tanzil.net Quran Text (Uthmani)",
+  "source_url": "https://tanzil.net/download/",
+  "source_version": "tanzil-uthmani-1.1",
+  "license": "Creative Commons Attribution 3.0 Unported (CC BY 3.0)",
+  "numbering_standard": "Hafs an Asim (Kufi / Medina Mushaf, 6236 ayahs)",
+  "surah_count": 114,
+  "ayah_count": 6236,
+  "source_sha256": "bf4f57b968d03f4131c070b1e285da9be0e0a108a21c910e872801ca273312c8",
+  "dataset_sha256": "1f7b235ad2bf8abedcbc1e82ea102d45121fba7213853deb96b99ef38e7330c7",
+  "dataset_size_bytes": 1474403
+}

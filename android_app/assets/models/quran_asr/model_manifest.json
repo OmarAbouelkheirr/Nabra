@@ -1,0 +1,13 @@
+{
+  "model_id": "Abdou/quran-asr-small",
+  "version": "1.0.0-int8",
+  "architecture": "conformer-ctc (sherpa-onnx zipformer_ctc)",
+  "license": "MIT",
+  "sample_rate": 16000,
+  "model_file": "model.int8.onnx",
+  "model_size_bytes": 36081762,
+  "model_sha256": "88f9df290d57b8890275d79187b77515aeeb12626a42bc76cbd0f8bfcaff00f0",
+  "tokens_file": "tokens.txt",
+  "tokens_size_bytes": 180,
+  "tokens_sha256": "75b53814499cee84a07c7b7a318524d30bcaf84273c0f8b28a04176023e8c74f"
+}
