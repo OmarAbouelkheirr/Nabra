@@ -141,21 +141,52 @@ def build_manifest(cfg: dict[str, Any] | None = None, output_path: Path | None =
         if not folder_path.exists():
             raise FileNotFoundError(f"Reciter folder not found: {folder_path}")
 
+        exclude_set = {str(name).strip().lower() for name in rec.get("exclude_files", [])}
         all_audio = [
             item
             for item in sorted(folder_path.rglob("*"))
-            if item.is_file() and item.suffix.lower() in AUDIO_EXTENSIONS
+            if item.is_file()
+            and item.suffix.lower() in AUDIO_EXTENSIONS
+            and item.name.strip().lower() not in exclude_set
         ]
 
         if split_mode == "by_file":
             # For reciters with selected recordings (not full 114 surahs):
-            # pick distinct files (preferring longer recordings) and assign strictly by file (zero leakage!)
-            with_dur = [(p, probe_duration_seconds(p)) for p in all_audio]
-            with_dur = [(p, d) for p, d in with_dur if d >= 110.0]
+            # deduplicate exact copy files (`_(1)`, identical size/duration) and pick distinct files
+            # (preferring longer recordings), assigned strictly by file (zero train/val/test leakage!).
+            existing_stems = {p.stem.strip().lower() for p in all_audio}
+            deduped_audio: list[Path] = []
+            seen_sizes: set[int] = set()
+            for p in all_audio:
+                stem_l = p.stem.strip().lower()
+                # Skip Windows duplicate copies like `foo_(1).mp3` or `foo (1).mp3` if `foo` exists
+                base_stem = re.sub(r"[\s_]*\(\d+\)$", "", stem_l).strip()
+                if base_stem != stem_l and base_stem in existing_stems:
+                    duplicate_warnings.append(f"{reciter_name}: skipped copy file {p.name}")
+                    continue
+                fsize = p.stat().st_size
+                if fsize in seen_sizes:
+                    duplicate_warnings.append(f"{reciter_name}: skipped exact-size duplicate {p.name}")
+                    continue
+                seen_sizes.add(fsize)
+                deduped_audio.append(p)
+
+            with_dur_raw = [(p, probe_duration_seconds(p)) for p in deduped_audio]
+            # Also skip recordings with near-identical duration (e.g. re-tagged duplicate MP3s)
+            seen_durs: set[float] = set()
+            with_dur_unique: list[tuple[Path, float]] = []
+            for p, d in sorted(with_dur_raw, key=lambda item: (-item[1], item[0].name)):
+                d_key = round(d, 1)
+                if d_key > 0 and d_key in seen_durs:
+                    duplicate_warnings.append(f"{reciter_name}: skipped identical-duration duplicate {p.name} ({d}s)")
+                    continue
+                seen_durs.add(d_key)
+                with_dur_unique.append((p, d))
+
+            with_dur = [(p, d) for p, d in with_dur_unique if d >= 110.0]
             needed_total = len(train_surahs) + len(val_surahs) + len(test_surahs)
             if len(with_dur) < needed_total:
-                with_dur = [(p, probe_duration_seconds(p)) for p in all_audio]
-                with_dur = [(p, d) for p, d in with_dur if d >= 60.0]
+                with_dur = [(p, d) for p, d in with_dur_unique if d >= 60.0]
 
             # Sort by duration descending so reciters with few files keep their longest/richest recordings
             with_dur.sort(key=lambda item: (-item[1], item[0].name))

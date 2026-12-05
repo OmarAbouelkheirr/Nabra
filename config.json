@@ -87,19 +87,33 @@
       "name": "الطنطاوي",
       "folder": "الطنطاوى",
       "role": "known",
-      "split_mode": "by_file"
+      "split_mode": "by_file",
+      "exclude_files": [
+        "الاذان الطنطاوي .mp3"
+      ]
     },
     {
       "name": "محمد الليثي",
       "folder": "محمد الليثي",
       "role": "known",
-      "split_mode": "by_file"
+      "split_mode": "by_file",
+      "exclude_files": [
+        "طه.mp3",
+        "اللهم ارحمنا بالقران دعاء الطاروطى by Ànà RàbǮàwy.mp3"
+      ]
     },
     {
       "name": "رأفت حسين",
       "folder": "رأفت حسين",
       "role": "known",
-      "split_mode": "by_file"
+      "split_mode": "by_file",
+      "exclude_files": [
+        "الطاروطى-الحاقه-عزاء الحاج محمد على داود.mp3",
+        "الطاروطى-المائده-عزاء الحاج محمد على داود.mp3",
+        "الطاروطى النازعات.mp3",
+        "الشيخ محمد الجمال-عزاء الحاج محمد على داود.mp3",
+        "الجمال-عزاء الحاج محمد على داود.mp3"
+      ]
     },
     {
       "name": "السيد متولي",
