@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../engine/prediction.dart';
+import '../engine/quran/quran_prediction.dart';
 import 'history_entry.dart';
 
 const historySchemaVersion = 1;
@@ -48,6 +49,7 @@ class RecognitionHistoryStore extends ChangeNotifier {
     DateTime? recognizedAt,
     String? attemptKey,
     String? id,
+    QuranPrediction? quranPrediction,
   }) {
     return _sync(() async {
       await _ensureLoaded();
@@ -60,6 +62,7 @@ class RecognitionHistoryStore extends ChangeNotifier {
         source: source,
         recognizedAt: recognizedAt ?? _now(),
         fileName: fileName,
+        quranPrediction: quranPrediction,
       );
       if (_entries.any((item) => item.id == entry.id)) return entry;
       _entries.add(entry);

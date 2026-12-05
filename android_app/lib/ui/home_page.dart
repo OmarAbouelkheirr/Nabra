@@ -8,7 +8,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../audio/device_audio.dart';
 import '../engine/engine.dart';
-import '../engine/prediction.dart';
+import '../engine/quran/quran_engine.dart';
+import '../engine/quran/quran_prediction.dart';
+import '../engine/recognition_coordinator.dart';
 import '../history/history_entry.dart';
 import '../history/history_store.dart';
 import '../share/share_bridge.dart';
@@ -32,8 +34,12 @@ enum _Phase { loading, ready, recording, analyzing, failed }
 
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   final _engine = ReciterEngine();
+  final _quranEngine = QuranEngine();
+  late final RecognitionCoordinator _coordinator;
   final _history = RecognitionHistoryStore();
   late final ShareSessionController _share;
+  var _reciterReady = false;
+  var _quranReady = false;
   _Phase _phase = _Phase.loading;
   String _status = 'جاري تجهيز التطبيق...';
   String? _failure;
@@ -49,6 +55,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _coordinator = RecognitionCoordinator(
+      recognizeReciter: (samples) async {
+        if (!_reciterReady) throw StateError('محرك التعرّف على القارئ غير جاهز.');
+        return _engine.identify(samples);
+      },
+      recognizeQuran: (samples) async {
+        if (!_quranReady) {
+          return const QuranPrediction(
+            status: QuranRecognitionStatus.processingError,
+            failureReason: 'quran_engine_unavailable',
+          );
+        }
+        return _quranEngine.recognize(samples);
+      },
+    );
     _share = ShareSessionController(
       cache: (uri) async => (await DeviceAudio.cacheShared(uri)).path,
       decode: DeviceAudio.decode,
@@ -75,6 +96,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _share.removeListener(_onShareUi);
     _share.dispose();
     _history.dispose();
+    unawaited(_quranEngine.dispose());
     super.dispose();
   }
 
@@ -96,18 +118,30 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       _status = 'جاري تجهيز التطبيق...';
       _failure = null;
     });
+    Object? reciterErr;
     try {
       await _engine.start();
-      if (!mounted) return;
-      setState(() => _phase = _Phase.ready);
-      _share.setHostBusy(false);
+      _reciterReady = true;
     } catch (error) {
-      if (!mounted) return;
+      _reciterReady = false;
+      reciterErr = error;
+    }
+    try {
+      await _quranEngine.start();
+      _quranReady = true;
+    } catch (_) {
+      _quranReady = false;
+    }
+    if (!mounted) return;
+    if (!_reciterReady && !_quranReady) {
       setState(() {
         _phase = _Phase.failed;
-        _failure = userFacingMessage(error);
+        _failure = userFacingMessage(reciterErr ?? 'تعذّر تشغيل التطبيق.');
       });
+      return;
     }
+    setState(() => _phase = _Phase.ready);
+    _share.setHostBusy(false);
   }
 
   bool get _canStart => _phase == _Phase.ready && !_share.isRunning && !_share.isHostBusy;
@@ -262,26 +296,47 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }) async {
     if (shareGeneration != null && !_share.isCurrent(shareGeneration)) return;
     final attemptKey = '${source.name}-${DateTime.now().microsecondsSinceEpoch}-${fileName ?? ''}';
-    final Prediction prediction;
-    try {
-      prediction = await _engine.identify(samples);
-    } catch (error) {
-      if (shareGeneration != null) rethrow;
+
+    final unified = await _coordinator.run(
+      samples,
+      isCancelled: () => shareGeneration != null && !_share.isCurrent(shareGeneration),
+      onStage: (stage) {
+        if (!mounted || shareGeneration != null) return;
+        final nextStatus = switch (stage) {
+          CoordinatorStage.recognizingReciter => msgRecognizingReciter,
+          CoordinatorStage.recognizingQuran => msgRecognizingQuran,
+          CoordinatorStage.preparingResult => msgPreparingResult,
+        };
+        setState(() => _status = nextStatus);
+      },
+    );
+    if (unified == null) return;
+    if (shareGeneration != null && !_share.isCurrent(shareGeneration)) return;
+
+    final prediction = unified.reciterPrediction;
+    final quranPrediction = unified.quranPrediction;
+
+    if (prediction == null && (quranPrediction == null || !quranPrediction.hasPassage)) {
+      final err = unified.reciterError ?? unified.quranError ?? msgGeneric;
+      if (shareGeneration != null) throw StateError(err);
       if (!mounted) return;
       setState(() => _phase = _Phase.ready);
-      _showMessage(userFacingMessage(error));
+      _showMessage(userFacingMessage(err));
       return;
     }
-    if (shareGeneration != null && !_share.isCurrent(shareGeneration)) return;
-    try {
-      await _history.record(
-        prediction: prediction,
-        source: source,
-        fileName: fileName,
-        attemptKey: attemptKey,
-      );
-    } catch (_) {
-      // Keep the result visible even if local history cannot be written.
+
+    if (prediction != null) {
+      try {
+        await _history.record(
+          prediction: prediction,
+          quranPrediction: quranPrediction,
+          source: source,
+          fileName: fileName,
+          attemptKey: attemptKey,
+        );
+      } catch (_) {
+        // Keep the result visible even if local history cannot be written.
+      }
     }
     if (!mounted) return;
     if (shareGeneration != null && !_share.isCurrent(shareGeneration)) return;
@@ -291,7 +346,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       navigator.popUntil((route) => route.isFirst);
     }
     await navigator.push(
-      MaterialPageRoute(builder: (_) => ResultPage(prediction: prediction)),
+      MaterialPageRoute(
+        builder: (_) => ResultPage(
+          prediction: prediction,
+          quranPrediction: quranPrediction,
+        ),
+      ),
     );
   }
 
@@ -350,7 +410,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   void _openHistory() {
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => HistoryPage(store: _history)),
+      MaterialPageRoute(
+        builder: (_) => HistoryPage(
+          store: _history,
+          quranDataset: _quranEngine.dataset,
+        ),
+      ),
     );
   }
 
@@ -568,7 +633,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'سجّل 10 ثواني من التلاوة، أو ارفع ملفًا صوتيًا، أو شاركه من أي تطبيق. التعرّف بيتم بالكامل على جهازك بدون إنترنت.',
+                  'تعرّف على القارئ والسورة والآية — سجّل 10 ثواني من التلاوة، أو ارفع ملفًا صوتيًا، أو شاركه من أي تطبيق. التعرّف يتم بالكامل على جهازك بدون إنترنت.',
                   textAlign: TextAlign.center,
                   style: text.bodyMedium?.copyWith(
                     height: 1.65,

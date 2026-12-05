@@ -17,6 +17,8 @@ const msgPreparingFile = 'جارٍ تجهيز الملف...';
 const msgExtractingAudio = 'جارٍ استخراج الصوت...';
 const msgAnalyzingRecitation = 'جارٍ تحليل التلاوة...';
 const msgRecognizingReciter = 'جارٍ التعرّف على القارئ...';
+const msgRecognizingQuran = 'جارٍ تحديد السورة والآية...';
+const msgPreparingResult = 'جارٍ تجهيز النتيجة...';
 
 const _prefixes = <String>[
   'StateError: ',

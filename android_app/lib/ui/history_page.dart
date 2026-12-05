@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../engine/quran/quran_dataset.dart';
 import '../history/history_entry.dart';
 import '../history/history_store.dart';
 import '../history/history_view.dart';
@@ -11,11 +12,13 @@ class HistoryPage extends StatefulWidget {
   const HistoryPage({
     super.key,
     required this.store,
+    this.quranDataset,
     this.clock,
     this.onRecognize,
   });
 
   final RecognitionHistoryStore store;
+  final QuranDataset? quranDataset;
   final DateTime Function()? clock;
   final VoidCallback? onRecognize;
 
@@ -63,6 +66,7 @@ class _HistoryPageState extends State<HistoryPage> {
       MaterialPageRoute(
         builder: (_) => ResultPage(
           prediction: entry.toPrediction(),
+          quranPrediction: entry.toQuranPrediction(widget.quranDataset),
           fromHistory: true,
           whenLabel: formatHistoryWhen(entry.recognizedAt, _now),
           sourceLabel: historySourceLabel(entry.source),
@@ -502,6 +506,18 @@ class _HistoryTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                   ),
+                  if (entry.quranSummaryLabel != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      entry.quranSummaryLabel!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodySmall?.copyWith(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 2),
                   Text.rich(
                     TextSpan(

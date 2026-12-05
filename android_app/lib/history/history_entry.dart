@@ -1,5 +1,7 @@
 import '../arabic_text.dart';
 import '../engine/prediction.dart';
+import '../engine/quran/quran_dataset.dart';
+import '../engine/quran/quran_prediction.dart';
 
 enum RecognitionStatus { recognized, unknown }
 
@@ -22,7 +24,13 @@ class RecognitionHistoryEntry {
     required this.elapsedMs,
     required this.windowCount,
     required this.windowMode,
+    this.quranStatus,
+    this.surahNumber,
     this.surahName,
+    this.startAyah,
+    this.endAyah,
+    this.startsMidAyah = false,
+    this.endsMidAyah = false,
     this.ayahRange,
     this.recognizedText,
     this.recordingId,
@@ -44,19 +52,35 @@ class RecognitionHistoryEntry {
   final int windowCount;
   final String windowMode;
 
-  /// Reserved for a future surah label. Not populated by the current recognizer.
+  /// Canonical Quran recognition reference (authentic text is resolved from the
+  /// bundled Quran dataset on display rather than duplicated per history row).
+  final String? quranStatus;
+  final int? surahNumber;
   final String? surahName;
-
-  /// Reserved for a future ayah number or range. Not populated yet.
+  final int? startAyah;
+  final int? endAyah;
+  final bool startsMidAyah;
+  final bool endsMidAyah;
   final String? ayahRange;
-
-  /// Reserved for a future transcript of the recognized recitation.
   final String? recognizedText;
-
-  /// Reserved for identifying the original recording without storing the file.
   final String? recordingId;
 
   bool get isKnown => status == RecognitionStatus.recognized;
+
+  bool get hasQuranReference =>
+      surahNumber != null &&
+      startAyah != null &&
+      endAyah != null &&
+      (quranStatus == QuranRecognitionStatus.recognized.name ||
+          quranStatus == QuranRecognitionStatus.partial.name);
+
+  String? get quranSummaryLabel {
+    if (!hasQuranReference) return null;
+    final name = surahName ?? 'سورة $surahNumber';
+    final surahTitle = name.startsWith('سورة ') ? name : 'سورة $name';
+    final range = ayahRange ?? formatArabicAyahRange(startAyah!, endAyah!);
+    return '$surahTitle · $range';
+  }
 
   factory RecognitionHistoryEntry.capture({
     required String id,
@@ -64,7 +88,11 @@ class RecognitionHistoryEntry {
     required RecognitionSource source,
     required DateTime recognizedAt,
     String? fileName,
+    QuranPrediction? quranPrediction,
   }) {
+    final primary = quranPrediction?.hasPassage == true
+        ? quranPrediction!.primaryPassage
+        : null;
     return RecognitionHistoryEntry(
       id: id,
       reciterName: prediction.reciterName,
@@ -81,6 +109,14 @@ class RecognitionHistoryEntry {
       elapsedMs: prediction.elapsedMs,
       windowCount: prediction.windowCount,
       windowMode: prediction.windowMode,
+      quranStatus: quranPrediction?.status.name,
+      surahNumber: primary?.surahNumber,
+      surahName: primary?.surahName,
+      startAyah: primary?.startAyah,
+      endAyah: primary?.endAyah,
+      startsMidAyah: primary?.startsMidAyah ?? false,
+      endsMidAyah: primary?.endsMidAyah ?? false,
+      ayahRange: primary?.ayahRangeLabel,
     );
   }
 
@@ -97,6 +133,39 @@ class RecognitionHistoryEntry {
       elapsedMs: elapsedMs,
       windowCount: windowCount,
       windowMode: windowMode,
+    );
+  }
+
+  /// Resolves a [QuranPrediction] from stored canonical Surah/Ayah references
+  /// using the bundled [QuranDataset] without rerunning ASR or duplicating text.
+  QuranPrediction? toQuranPrediction(QuranDataset? dataset) {
+    final rawStatus = quranStatus;
+    if (rawStatus == null) return null;
+    final parsedStatus = QuranRecognitionStatus.values.firstWhere(
+      (s) => s.name == rawStatus,
+      orElse: () => QuranRecognitionStatus.notRecognized,
+    );
+    if (!hasQuranReference) {
+      return QuranPrediction(status: parsedStatus);
+    }
+    final sNum = surahNumber!;
+    final aStart = startAyah!;
+    final aEnd = endAyah!;
+    final resolvedName = dataset?.surahName(sNum) ?? surahName ?? '$sNum';
+    final ayahs = dataset?.resolveAyahs(sNum, aStart, aEnd) ?? const <CanonicalAyah>[];
+    return QuranPrediction(
+      status: parsedStatus,
+      passages: [
+        QuranPassage(
+          surahNumber: sNum,
+          surahName: resolvedName,
+          startAyah: aStart,
+          endAyah: aEnd,
+          startsMidAyah: startsMidAyah,
+          endsMidAyah: endsMidAyah,
+          canonicalAyahs: ayahs,
+        ),
+      ],
     );
   }
 
@@ -119,7 +188,13 @@ class RecognitionHistoryEntry {
       'elapsedMs': elapsedMs,
       'windowCount': windowCount,
       'windowMode': windowMode,
+      'quranStatus': quranStatus,
+      'surahNumber': surahNumber,
       'surahName': surahName,
+      'startAyah': startAyah,
+      'endAyah': endAyah,
+      'startsMidAyah': startsMidAyah,
+      'endsMidAyah': endsMidAyah,
       'ayahRange': ayahRange,
       'recognizedText': recognizedText,
       'recordingId': recordingId,
@@ -166,7 +241,13 @@ class RecognitionHistoryEntry {
       elapsedMs: _int(json['elapsedMs']),
       windowCount: _int(json['windowCount'], fallback: 1),
       windowMode: json['windowMode'] is String ? json['windowMode'] as String : 'single_window',
+      quranStatus: _optionalString(json['quranStatus']),
+      surahNumber: _optionalInt(json['surahNumber']),
       surahName: _optionalString(json['surahName']),
+      startAyah: _optionalInt(json['startAyah']),
+      endAyah: _optionalInt(json['endAyah']),
+      startsMidAyah: json['startsMidAyah'] == true,
+      endsMidAyah: json['endsMidAyah'] == true,
       ayahRange: _optionalString(json['ayahRange']),
       recognizedText: _optionalString(json['recognizedText']),
       recordingId: _optionalString(json['recordingId']),
@@ -190,6 +271,8 @@ RecognitionSource? _source(Object? raw) {
 double _double(Object? raw) => raw is num ? raw.toDouble() : 0;
 
 int _int(Object? raw, {int fallback = 0}) => raw is num ? raw.toInt() : fallback;
+
+int? _optionalInt(Object? raw) => raw is num ? raw.toInt() : null;
 
 String? _optionalString(Object? raw) {
   if (raw is! String) return null;

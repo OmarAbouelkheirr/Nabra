@@ -57,7 +57,10 @@ bool _matches(RecognitionHistoryEntry entry, HistoryFilter filter, String query)
   if (filter.status == HistoryStatusFilter.unknown && entry.isKnown) return false;
   if (filter.source != null && entry.source != filter.source) return false;
   if (query.isEmpty) return true;
-  return normalizeArabic(entry.reciterName).contains(query);
+  if (normalizeArabic(entry.reciterName).contains(query)) return true;
+  final surah = entry.surahName;
+  if (surah != null && normalizeArabic(surah).contains(query)) return true;
+  return false;
 }
 
 List<HistorySection> groupHistoryEntries(List<RecognitionHistoryEntry> entries, DateTime now) {
