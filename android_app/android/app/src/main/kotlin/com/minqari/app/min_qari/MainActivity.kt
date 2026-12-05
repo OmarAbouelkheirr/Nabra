@@ -21,6 +21,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -29,11 +30,26 @@ class MainActivity : FlutterActivity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var pendingMic: MethodChannel.Result? = null
     private var pendingPick: MethodChannel.Result? = null
+    private var shareChannel: MethodChannel? = null
+    private var flutterShareReady = false
+    private val pendingShares = ArrayList<Map<String, Any?>>()
     private var recorder: AudioRecord? = null
     private var recordThread: Thread? = null
     @Volatile private var recording = false
     @Volatile private var micLevel = 0.0
+    @Volatile private var mediaGeneration = 0
     private val recorded = ArrayList<Float>(16000 * 12)
+
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        IncomingShare.sweep(this)
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        dispatchShare(intent)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -57,20 +73,16 @@ class MainActivity : FlutterActivity() {
                         @Suppress("DEPRECATION")
                         startActivityForResult(intent, 77)
                     }
-                    "decode" -> {
+                    "decode" -> decodeCall(call.argument<String>("path"), result)
+                    "cacheShared" -> cacheSharedCall(call.argument<String>("uri"), result)
+                    "discardTemp" -> {
                         val path = call.argument<String>("path")
-                        if (path.isNullOrBlank()) {
-                            result.error("decode", "مسار الملف فاضي.", null)
-                            return@setMethodCallHandler
-                        }
-                        Thread {
-                            try {
-                                val pcm = decodeToMono16k(path)
-                                postSuccess(result, mapOf("pcm" to floatsToBytes(pcm)))
-                            } catch (error: Exception) {
-                                postError(result, "decode", error.message ?: "تعذّر قراءة الملف.")
-                            }
-                        }.start()
+                        if (!path.isNullOrBlank()) IncomingShare.deleteIfTemp(this, path)
+                        result.success(null)
+                    }
+                    "cancelDecode" -> {
+                        mediaGeneration += 1
+                        result.success(null)
                     }
                     "startMic" -> startMic(result)
                     "stopMic" -> stopMic(result, keep = true)
@@ -85,6 +97,91 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        shareChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.minqari.app/share")
+        shareChannel?.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "ready" -> {
+                    flutterShareReady = true
+                    val queued = pendingShares.toList()
+                    pendingShares.clear()
+                    result.success(null)
+                    mainHandler.post {
+                        for (payload in queued) {
+                            shareChannel?.invokeMethod("onShare", payload)
+                        }
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+        dispatchShare(intent)
+    }
+
+    private fun dispatchShare(source: Intent?) {
+        val payload = IncomingShare.take(this, source) ?: return
+        if (flutterShareReady && shareChannel != null) {
+            mainHandler.post { shareChannel?.invokeMethod("onShare", payload) }
+        } else {
+            pendingShares.add(payload)
+        }
+    }
+
+    private fun decodeCall(path: String?, result: MethodChannel.Result) {
+        if (path.isNullOrBlank()) {
+            result.error("decode", "مسار الملف فاضي.", null)
+            return
+        }
+        val generation = ++mediaGeneration
+        val replied = AtomicBoolean(false)
+        Thread {
+            try {
+                val pcm = decodeToMono16k(path, generation)
+                if (generation != mediaGeneration) throw DecodeCancelled()
+                if (replied.compareAndSet(false, true)) {
+                    postSuccess(result, mapOf("pcm" to floatsToBytes(pcm)))
+                }
+            } catch (_: DecodeCancelled) {
+                if (replied.compareAndSet(false, true)) {
+                    postError(result, "cancelled", "تم إلغاء المعالجة.")
+                }
+            } catch (error: MediaReadException) {
+                if (replied.compareAndSet(false, true)) {
+                    postError(result, error.code, error.message ?: "تعذّر قراءة الملف.")
+                }
+            } catch (_: Exception) {
+                if (replied.compareAndSet(false, true)) {
+                    postError(result, "corrupted", "تعذّر قراءة الملف. جرّب mp3 أو wav أو m4a أو mp4.")
+                }
+            }
+        }.start()
+    }
+
+    private fun cacheSharedCall(uri: String?, result: MethodChannel.Result) {
+        if (uri.isNullOrBlank()) {
+            result.error("inaccessible", "تعذّر الوصول إلى الملف. أعد المشاركة من التطبيق الأصلي.", null)
+            return
+        }
+        val generation = ++mediaGeneration
+        val replied = AtomicBoolean(false)
+        Thread {
+            try {
+                val cached = IncomingShare.copyToCache(this, uri) { mediaGeneration == generation }
+                if (generation != mediaGeneration) throw DecodeCancelled()
+                if (replied.compareAndSet(false, true)) postSuccess(result, cached)
+            } catch (_: DecodeCancelled) {
+                if (replied.compareAndSet(false, true)) {
+                    postError(result, "cancelled", "تم إلغاء المعالجة.")
+                }
+            } catch (error: MediaReadException) {
+                if (replied.compareAndSet(false, true)) {
+                    postError(result, error.code, error.message ?: "تعذّر الوصول إلى الملف. أعد المشاركة من التطبيق الأصلي.")
+                }
+            } catch (_: Exception) {
+                if (replied.compareAndSet(false, true)) {
+                    postError(result, "inaccessible", "تعذّر الوصول إلى الملف. أعد المشاركة من التطبيق الأصلي.")
+                }
+            }
+        }.start()
     }
 
     private fun startMic(result: MethodChannel.Result) {
@@ -107,7 +204,18 @@ class MainActivity : FlutterActivity() {
         if (requestCode != 77) return
         val result = pendingPick
         pendingPick = null
-        result?.success(data?.data?.toString())
+        if (result == null) return
+        val uri = data?.data
+        if (uri == null || resultCode != RESULT_OK) {
+            result.success(null)
+            return
+        }
+        result.success(
+            mapOf(
+                "uri" to uri.toString(),
+                "name" to IncomingShare.displayName(this, uri),
+            ),
+        )
     }
 
     override fun onRequestPermissionsResult(
@@ -207,31 +315,102 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun decodeToMono16k(path: String): FloatArray {
+    private class UnsupportedCodec : Exception()
+
+    private class PcmAudio(
+        val bytes: ByteArray,
+        val sampleRate: Int,
+        val channels: Int,
+        val encoding: Int,
+    )
+
+    private data class LocatedAudio(val index: Int, val format: MediaFormat, val mime: String)
+
+    private fun decodeToMono16k(path: String, generation: Int): FloatArray {
         val extractor = MediaExtractor()
         try {
-            if (path.startsWith("content://")) {
+            openSource(extractor, path)
+            val located = findAudioTrack(extractor)
+            extractor.selectTrack(located.index)
+            ensureActive(generation)
+            val pcm = if (isRawAudio(located.mime)) {
+                readRawPcm(extractor, located.format, generation)
+            } else {
+                try {
+                    decodeWithCodec(extractor, located.format, located.mime, generation)
+                } catch (error: DecodeCancelled) {
+                    throw error
+                } catch (error: MediaReadException) {
+                    throw error
+                } catch (_: UnsupportedCodec) {
+                    if (located.mime.contains("wav", ignoreCase = true)) {
+                        readRawPcm(extractor, located.format, generation)
+                    } else {
+                        throw MediaReadException(
+                            "unsupported",
+                            "صيغة الملف غير مدعومة. شارك ملف صوت أو فيديو مثل mp3 أو m4a أو mp4.",
+                        )
+                    }
+                }
+            }
+            if (pcm.bytes.isEmpty()) throw MediaReadException("empty", "الملف فارغ.")
+            val rate = if (pcm.sampleRate <= 0) 16000 else pcm.sampleRate
+            val mono = toMonoFloat(pcm.bytes, max(pcm.channels, 1), pcm.encoding)
+            if (mono.isEmpty()) throw MediaReadException("empty", "الملف فارغ.")
+            return resample(mono, rate, 16000)
+        } catch (error: DecodeCancelled) {
+            throw error
+        } catch (error: MediaReadException) {
+            throw error
+        } catch (_: Exception) {
+            throw MediaReadException("corrupted", "تعذّر قراءة الملف. جرّب mp3 أو wav أو m4a أو mp4.")
+        } finally {
+            extractor.release()
+        }
+    }
+
+    private fun openSource(extractor: MediaExtractor, path: String) {
+        try {
+            if (path.startsWith("content://") || path.startsWith("file://")) {
                 extractor.setDataSource(this, Uri.parse(path), null)
             } else {
                 extractor.setDataSource(path)
             }
-            var track = -1
-            lateinit var format: MediaFormat
-            for (i in 0 until extractor.trackCount) {
-                val candidate = extractor.getTrackFormat(i)
-                val mime = candidate.getString(MediaFormat.KEY_MIME) ?: continue
-                if (mime.startsWith("audio/")) {
-                    track = i
-                    format = candidate
-                    break
-                }
-            }
-            if (track < 0) {
-                throw IllegalArgumentException("الملف لا يحتوي على صوت. جرّب mp3 أو wav أو m4a.")
-            }
-            extractor.selectTrack(track)
-            val mime = format.getString(MediaFormat.KEY_MIME)!!
-            val codec = MediaCodec.createDecoderByType(mime)
+        } catch (_: Exception) {
+            throw MediaReadException("corrupted", "تعذّر قراءة الملف. جرّب mp3 أو wav أو m4a أو mp4.")
+        }
+    }
+
+    private fun findAudioTrack(extractor: MediaExtractor): LocatedAudio {
+        for (index in 0 until extractor.trackCount) {
+            val candidate = extractor.getTrackFormat(index)
+            val mime = candidate.getString(MediaFormat.KEY_MIME) ?: continue
+            if (mime.startsWith("audio/")) return LocatedAudio(index, candidate, mime)
+        }
+        throw MediaReadException("no_audio", "الملف لا يحتوي على صوت.")
+    }
+
+    private fun isRawAudio(mime: String): Boolean {
+        val value = mime.lowercase()
+        return value == "audio/raw" || value == "audio/wave"
+    }
+
+    private fun ensureActive(generation: Int) {
+        if (generation != mediaGeneration) throw DecodeCancelled()
+    }
+
+    private fun decodeWithCodec(
+        extractor: MediaExtractor,
+        format: MediaFormat,
+        mime: String,
+        generation: Int,
+    ): PcmAudio {
+        val codec = try {
+            MediaCodec.createDecoderByType(mime)
+        } catch (_: Exception) {
+            throw UnsupportedCodec()
+        }
+        try {
             codec.configure(format, null, null, 0)
             codec.start()
             var sampleRate = if (format.containsKey(MediaFormat.KEY_SAMPLE_RATE)) format.getInteger(MediaFormat.KEY_SAMPLE_RATE) else 16000
@@ -243,6 +422,7 @@ class MainActivity : FlutterActivity() {
             var outputDone = false
             val maxBytes = 4 * 60 * sampleRate * max(channels, 1) * 4
             while (!outputDone) {
+                ensureActive(generation)
                 if (!inputDone) {
                     val inIndex = codec.dequeueInputBuffer(10_000)
                     if (inIndex >= 0) {
@@ -281,24 +461,69 @@ class MainActivity : FlutterActivity() {
                     }
                 }
             }
-            codec.stop()
-            codec.release()
-            val mono = toMonoFloat(pcm.toByteArray(), channels, encoding)
-            if (mono.isEmpty()) {
-                throw IllegalArgumentException("الملف الصوتي فاضي.")
-            }
-            return resample(mono, sampleRate, 16000)
-        } catch (error: IllegalArgumentException) {
-            throw error
-        } catch (error: Exception) {
-            throw IllegalArgumentException("تعذّر قراءة الملف. جرّب mp3 أو wav أو m4a.")
+            return PcmAudio(pcm.toByteArray(), sampleRate, channels, encoding)
         } finally {
-            extractor.release()
+            try {
+                codec.stop()
+            } catch (_: Exception) {
+            }
+            try {
+                codec.release()
+            } catch (_: Exception) {
+            }
         }
+    }
+
+    private fun readRawPcm(extractor: MediaExtractor, format: MediaFormat, generation: Int): PcmAudio {
+        var sampleRate = if (format.containsKey(MediaFormat.KEY_SAMPLE_RATE)) format.getInteger(MediaFormat.KEY_SAMPLE_RATE) else 16000
+        var channels = if (format.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) format.getInteger(MediaFormat.KEY_CHANNEL_COUNT) else 1
+        val encoding = if (format.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
+            format.getInteger(MediaFormat.KEY_PCM_ENCODING)
+        } else {
+            AudioFormat.ENCODING_PCM_16BIT
+        }
+        if (sampleRate <= 0) sampleRate = 16000
+        if (channels <= 0) channels = 1
+        val bytesPerSample = when (encoding) {
+            AudioFormat.ENCODING_PCM_FLOAT -> 4
+            AudioFormat.ENCODING_PCM_8BIT -> 1
+            else -> 2
+        }
+        val maxBytes = 4 * 60 * sampleRate * channels * bytesPerSample
+        val pcm = ByteArrayOutputStream()
+        val buffer = ByteBuffer.allocate(256 * 1024)
+        while (true) {
+            ensureActive(generation)
+            buffer.clear()
+            val size = extractor.readSampleData(buffer, 0)
+            if (size < 0) break
+            val chunk = ByteArray(size)
+            buffer.position(0)
+            buffer.get(chunk, 0, size)
+            pcm.write(chunk)
+            if (pcm.size() >= maxBytes) break
+            if (!extractor.advance()) break
+        }
+        return PcmAudio(pcm.toByteArray(), sampleRate, channels, encoding)
     }
 
     private fun toMonoFloat(bytes: ByteArray, channels: Int, encoding: Int): FloatArray {
         val channelCount = max(channels, 1)
+        if (encoding == AudioFormat.ENCODING_PCM_8BIT) {
+            val frameCount = bytes.size / channelCount
+            val out = FloatArray(frameCount)
+            var offset = 0
+            for (frame in 0 until frameCount) {
+                var sum = 0f
+                for (channel in 0 until channelCount) {
+                    val value = bytes[offset].toInt() and 0xFF
+                    offset += 1
+                    sum += (value - 128) / 128f
+                }
+                out[frame] = sum / channelCount
+            }
+            return out
+        }
         if (encoding == AudioFormat.ENCODING_PCM_FLOAT) {
             val count = bytes.size / 4
             val frameCount = count / channelCount
