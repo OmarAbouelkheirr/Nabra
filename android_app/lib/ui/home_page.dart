@@ -8,8 +8,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../audio/device_audio.dart';
 import '../engine/engine.dart';
+import '../engine/prediction.dart';
+import '../history/history_entry.dart';
+import '../history/history_store.dart';
+import '../share/share_bridge.dart';
+import '../share/share_session.dart';
+import '../share/shared_media.dart';
+import '../user_message.dart';
+import 'history_page.dart';
 import 'reciters_page.dart';
 import 'result_page.dart';
+import 'share_chooser.dart';
+import 'share_panel.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -22,6 +32,8 @@ enum _Phase { loading, ready, recording, analyzing, failed }
 
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   final _engine = ReciterEngine();
+  final _history = RecognitionHistoryStore();
+  late final ShareSessionController _share;
   _Phase _phase = _Phase.loading;
   String _status = 'جاري تجهيز التطبيق...';
   String? _failure;
@@ -31,11 +43,23 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   final _watch = Stopwatch();
   Timer? _timer;
   var _polling = false;
+  var _closingRecording = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _share = ShareSessionController(
+      cache: (uri) async => (await DeviceAudio.cacheShared(uri)).path,
+      decode: DeviceAudio.decode,
+      discard: DeviceAudio.discardTemp,
+      cancelNative: DeviceAudio.cancelDecode,
+    );
+    _share.recognize = _recognizeShared;
+    _share.setHostBusy(true);
+    _share.addListener(_onShareUi);
+    unawaited(_history.load());
+    unawaited(ShareBridge.bind(_onIncomingShare));
     _load();
   }
 
@@ -45,19 +69,28 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _watch.stop();
     WidgetsBinding.instance.removeObserver(this);
     if (_phase == _Phase.recording) {
-      DeviceAudio.cancelMic();
+      unawaited(DeviceAudio.cancelMic());
     }
+    ShareBridge.unbind();
+    _share.removeListener(_onShareUi);
+    _share.dispose();
+    _history.dispose();
     super.dispose();
+  }
+
+  void _onShareUi() {
+    if (mounted) setState(() {});
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused && _phase == _Phase.recording) {
-      _cancelRecording();
+      unawaited(_cancelRecording());
     }
   }
 
   Future<void> _load() async {
+    _share.setHostBusy(true);
     setState(() {
       _phase = _Phase.loading;
       _status = 'جاري تجهيز التطبيق...';
@@ -67,24 +100,35 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       await _engine.start();
       if (!mounted) return;
       setState(() => _phase = _Phase.ready);
+      _share.setHostBusy(false);
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _phase = _Phase.failed;
-        _failure = '$error';
+        _failure = userFacingMessage(error);
       });
     }
   }
 
+  bool get _canStart => _phase == _Phase.ready && !_share.isRunning && !_share.isHostBusy;
+
   Future<void> _record() async {
+    if (!_canStart) return;
+    _share.setHostBusy(true);
     try {
       await DeviceAudio.startMic();
-    } on PlatformException catch (error) {
-      _showMessage(
-        error.message ?? 'تعذّر تشغيل الميكروفون.',
-        openSettings: error.code == 'permission',
-        icon: error.code == 'permission' ? Icons.mic_off_rounded : Icons.error_outline_rounded,
-      );
+    } catch (error) {
+      _share.setHostBusy(false);
+      if (!mounted) return;
+      if (error is PlatformException) {
+        _showMessage(
+          error.message ?? 'تعذّر تشغيل الميكروفون.',
+          openSettings: error.code == 'permission',
+          icon: error.code == 'permission' ? Icons.mic_off_rounded : Icons.error_outline_rounded,
+        );
+      } else {
+        _showMessage(userFacingMessage(error));
+      }
       return;
     }
     _watch
@@ -137,26 +181,31 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Future<void> _finishRecording() async {
-    _timer?.cancel();
-    _watch.stop();
-    if (_elapsedMs < 1500) {
-      await DeviceAudio.cancelMic();
-      if (!mounted) return;
-      setState(() => _phase = _Phase.ready);
-      _showMessage('المقطع قصير جدًا. سجّل 10 ثواني.', icon: Icons.timer_outlined);
-      return;
-    }
-    setState(() {
-      _phase = _Phase.analyzing;
-      _status = 'جاري التعرّف على القارئ...';
-    });
+    if (_closingRecording) return;
+    _closingRecording = true;
     try {
+      _timer?.cancel();
+      _watch.stop();
+      if (_elapsedMs < 1500) {
+        await DeviceAudio.cancelMic();
+        if (!mounted) return;
+        setState(() => _phase = _Phase.ready);
+        _showMessage('المقطع قصير جدًا. سجّل 10 ثواني.', icon: Icons.timer_outlined);
+        return;
+      }
+      setState(() {
+        _phase = _Phase.analyzing;
+        _status = msgRecognizingReciter;
+      });
       final samples = await DeviceAudio.stopMic();
-      await _identify(samples);
+      await _identify(samples, source: RecognitionSource.microphone);
     } catch (error) {
       if (!mounted) return;
       setState(() => _phase = _Phase.ready);
-      _showMessage('$error');
+      _showMessage(userFacingMessage(error));
+    } finally {
+      _closingRecording = false;
+      _share.setHostBusy(false);
     }
   }
 
@@ -166,40 +215,143 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     await DeviceAudio.cancelMic();
     if (!mounted) return;
     setState(() => _phase = _Phase.ready);
+    _share.setHostBusy(false);
   }
 
   Future<void> _upload() async {
-    final path = await DeviceAudio.pick();
-    if (path == null) return;
-    setState(() {
-      _phase = _Phase.analyzing;
-      _status = 'بنقرأ الملف الصوتي...';
-    });
+    if (!_canStart) return;
+    _share.setHostBusy(true);
     try {
-      final samples = await DeviceAudio.decode(path);
+      final picked = await DeviceAudio.pick();
+      if (picked == null || !mounted) return;
+      setState(() {
+        _phase = _Phase.analyzing;
+        _status = 'بنقرأ الملف الصوتي...';
+      });
+      final samples = await DeviceAudio.decode(picked.uri);
       if (!mounted) return;
-      setState(() => _status = 'جاري التعرّف على القارئ...');
-      await _identify(samples);
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _phase = _Phase.ready);
-      _showMessage('$error');
-    }
-  }
-
-  Future<void> _identify(Float32List samples) async {
-    try {
-      final prediction = await _engine.identify(samples);
-      if (!mounted) return;
-      setState(() => _phase = _Phase.ready);
-      await Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => ResultPage(prediction: prediction)),
+      setState(() => _status = msgRecognizingReciter);
+      await _identify(
+        samples,
+        source: RecognitionSource.importedFile,
+        fileName: picked.name,
       );
     } catch (error) {
       if (!mounted) return;
       setState(() => _phase = _Phase.ready);
-      _showMessage('$error');
+      _showMessage(userFacingMessage(error));
+    } finally {
+      _share.setHostBusy(false);
     }
+  }
+
+  Future<void> _recognizeShared(Float32List samples, SharedFile file, int generation) {
+    return _identify(
+      samples,
+      source: RecognitionSource.sharedFile,
+      fileName: file.displayName,
+      shareGeneration: generation,
+    );
+  }
+
+  Future<void> _identify(
+    Float32List samples, {
+    required RecognitionSource source,
+    String? fileName,
+    int? shareGeneration,
+  }) async {
+    if (shareGeneration != null && !_share.isCurrent(shareGeneration)) return;
+    final attemptKey = '${source.name}-${DateTime.now().microsecondsSinceEpoch}-${fileName ?? ''}';
+    final Prediction prediction;
+    try {
+      prediction = await _engine.identify(samples);
+    } catch (error) {
+      if (shareGeneration != null) rethrow;
+      if (!mounted) return;
+      setState(() => _phase = _Phase.ready);
+      _showMessage(userFacingMessage(error));
+      return;
+    }
+    if (shareGeneration != null && !_share.isCurrent(shareGeneration)) return;
+    try {
+      await _history.record(
+        prediction: prediction,
+        source: source,
+        fileName: fileName,
+        attemptKey: attemptKey,
+      );
+    } catch (_) {
+      // Keep the result visible even if local history cannot be written.
+    }
+    if (!mounted) return;
+    if (shareGeneration != null && !_share.isCurrent(shareGeneration)) return;
+    setState(() => _phase = _Phase.ready);
+    final navigator = Navigator.of(context);
+    if (source == RecognitionSource.sharedFile && navigator.canPop()) {
+      navigator.popUntil((route) => route.isFirst);
+    }
+    await navigator.push(
+      MaterialPageRoute(builder: (_) => ResultPage(prediction: prediction)),
+    );
+  }
+
+  void _onIncomingShare(Map<String, dynamic> raw) {
+    unawaited(_handleIncomingShare(raw));
+  }
+
+  Future<void> _handleIncomingShare(Map<String, dynamic> raw) async {
+    if (!mounted) return;
+    final decision = inspectShare(SharePayload.parse(raw));
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.popUntil((route) => route.isFirst);
+    }
+    if (!mounted) return;
+    switch (decision) {
+      case ShareReject(:final message):
+        _showMessage(message, icon: Icons.error_outline_rounded);
+      case ShareChoose(:final files):
+        final chosen = await showSharedFileChooser(context, files);
+        if (!mounted || chosen == null) return;
+        final single = inspectFile(chosen);
+        if (single is ShareReject) {
+          _showMessage(single.message, icon: Icons.error_outline_rounded);
+          return;
+        }
+        if (single is ShareAccept) await _presentShare(single.file);
+      case ShareAccept(:final file):
+        await _presentShare(file);
+    }
+  }
+
+  Future<void> _presentShare(SharedFile file) async {
+    final result = await _share.submit(file);
+    if (!mounted) return;
+    if (result.kind == ShareSubmitKind.deferred) {
+      _showMessage(_deferredShareMessage(), icon: Icons.schedule_rounded);
+    } else if (result.kind == ShareSubmitKind.failed && _share.stage != ShareStage.failed) {
+      _showMessage(result.message ?? msgGeneric, icon: Icons.error_outline_rounded);
+    }
+  }
+
+  String _deferredShareMessage() {
+    if (_phase == _Phase.loading) return msgDeferredLoading;
+    if (_phase == _Phase.failed) return msgDeferredEngine;
+    return msgDeferredBusy;
+  }
+
+  Future<void> _cancelShare({required bool announce}) async {
+    final cancelled = await _share.cancel();
+    if (!mounted) return;
+    if (announce && cancelled) {
+      _showMessage(msgShareCancelled, icon: Icons.info_outline_rounded);
+    }
+  }
+
+  void _openHistory() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => HistoryPage(store: _history)),
+    );
   }
 
   void _showMessage(
@@ -207,10 +359,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     bool openSettings = false,
     IconData icon = Icons.info_outline_rounded,
   }) {
-    final clean = message
-        .replaceFirst('StateError: ', '')
-        .replaceFirst('Exception: ', '')
-        .trim();
+    final clean = userFacingMessage(message);
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final fg = isDark ? scheme.onSurface : scheme.onInverseSurface;
@@ -283,8 +432,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final busy = _phase == _Phase.loading || _phase == _Phase.analyzing || _phase == _Phase.recording;
+    final shareOpen = _share.stage != ShareStage.idle;
+    final blockBack = _share.isRunning || _share.stage == ShareStage.failed;
 
-    return Scaffold(
+    return PopScope(
+      canPop: !blockBack,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_cancelShare(announce: _share.isRunning));
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: Row(
           mainAxisSize: MainAxisSize.min,
@@ -303,8 +459,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'السجل',
+            onPressed: _openHistory,
+            icon: const Icon(Icons.history_rounded),
+          ),
           Padding(
-            padding: const EdgeInsetsDirectional.only(end: 12),
+            padding: const EdgeInsetsDirectional.only(end: 8),
             child: TextButton.icon(
               onPressed: _engine.names.isEmpty
                   ? null
@@ -359,8 +520,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 _RecordingPanel(
                   elapsedMs: _elapsedMs,
                   level: _level,
-                  onStop: _finishRecording,
-                  onCancel: _cancelRecording,
+                  onStop: () => unawaited(_finishRecording()),
+                  onCancel: () => unawaited(_cancelRecording()),
+                )
+              else if (shareOpen)
+                Expanded(
+                  child: ShareFlowBody(
+                    session: _share,
+                    onCancel: () => unawaited(_cancelShare(announce: _share.isRunning)),
+                    onRetry: () => unawaited(_share.retry()),
+                  ),
                 )
               else ...[
                 const Spacer(),
@@ -399,7 +568,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'سجّل 10 ثواني من التلاوة أو ارفع ملف صوتي، والتعرّف بيتم بالكامل على جهازك بدون إنترنت.',
+                  'سجّل 10 ثواني من التلاوة، أو ارفع ملفًا صوتيًا، أو شاركه من أي تطبيق. التعرّف بيتم بالكامل على جهازك بدون إنترنت.',
                   textAlign: TextAlign.center,
                   style: text.bodyMedium?.copyWith(
                     height: 1.65,
@@ -417,10 +586,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     ),
                     child: Column(
                       children: [
-                        Text(
-                          _status,
-                          textAlign: TextAlign.center,
-                          style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            _status,
+                            textAlign: TextAlign.center,
+                            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                          ),
                         ),
                         const SizedBox(height: 12),
                         ClipRRect(
@@ -433,13 +605,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 ],
                 const Spacer(),
                 FilledButton.icon(
-                  onPressed: busy ? null : _record,
+                  onPressed: busy || !_canStart ? null : () => unawaited(_record()),
                   icon: const Icon(Icons.mic_rounded),
                   label: const Text('تسجيل 10 ثواني'),
                 ),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
-                  onPressed: busy ? null : _upload,
+                  onPressed: busy || !_canStart ? null : () => unawaited(_upload()),
                   icon: const Icon(Icons.audio_file_rounded),
                   label: const Text('رفع ملف صوتي'),
                 ),
@@ -448,6 +620,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
         ),
       ),
+    ),
     );
   }
 }
