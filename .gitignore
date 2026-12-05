@@ -10,7 +10,10 @@ models/*.joblib
 models/embedding_cache/
 models/speaker_encoder/
 android_app/assets/models/*.onnx
+android_app/assets/models/**/*.onnx
 android_app/assets/models/*.bin
+experiments/quran_recognition/models/
+experiments/quran_recognition/eval_audio/
 
 # Downloaded third-party binary archives and prebuilt native .so libraries
 android_app/third_party/archives/

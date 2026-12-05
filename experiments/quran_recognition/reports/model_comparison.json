@@ -1,0 +1,822 @@
+{
+  "tiny": {
+    "model": "quran-asr-tiny-int8",
+    "model_size_mb": 17.98,
+    "single_ayah_count": 16,
+    "single_ayah_surah_acc": 93.8,
+    "single_ayah_exact_acc": 93.8,
+    "single_ayah_coverage": 93.8,
+    "multi_ayah_count": 6,
+    "multi_ayah_surah_acc": 100.0,
+    "multi_ayah_exact_range_acc": 100.0,
+    "partial_ayah_count": 3,
+    "partial_ayah_acc": 100.0,
+    "basmala_prefix_ok": 1,
+    "ambiguous_detected": "2/2",
+    "local_10s_count": 16,
+    "local_10s_surah_acc": 87.5,
+    "local_10s_coverage": 100.0,
+    "negative_count": 8,
+    "negative_false_accept_rate": 12.5,
+    "mean_wer_pct": 4.39,
+    "mean_cer_pct": 1.88,
+    "median_asr_latency_ms": 146.9,
+    "mean_asr_latency_ms": 251.9,
+    "median_match_latency_ms": 430.9,
+    "py_peak_mem_mb": 0.34,
+    "details": {
+      "single_ayah": [
+        {
+          "id": "Husary_128kbps_1:2",
+          "status": "ambiguous",
+          "pred": "1:2-2",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 84.4
+        },
+        {
+          "id": "Husary_128kbps_2:255",
+          "status": "recognized",
+          "pred": "2:255-255",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 1135.7
+        },
+        {
+          "id": "Husary_128kbps_18:10",
+          "status": "recognized",
+          "pred": "18:10-10",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 379.6
+        },
+        {
+          "id": "Husary_128kbps_36:58",
+          "status": "recognized",
+          "pred": "36:58-58",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 147.8
+        },
+        {
+          "id": "Husary_128kbps_67:2",
+          "status": "recognized",
+          "pred": "67:2-2",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 334.9
+        },
+        {
+          "id": "Minshawy_Mujawwad_192kbps_19:4",
+          "status": "recognized",
+          "pred": "19:4-4",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 424.3
+        },
+        {
+          "id": "Minshawy_Mujawwad_192kbps_93:3",
+          "status": "recognized",
+          "pred": "93:3-3",
+          "score": 0.961,
+          "wer": 0.2,
+          "cer": 0.067,
+          "asr_ms": 108.0
+        },
+        {
+          "id": "Minshawy_Mujawwad_192kbps_112:1",
+          "status": "recognized",
+          "pred": "112:1-1",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 63.3
+        },
+        {
+          "id": "Alafasy_128kbps_2:286",
+          "status": "recognized",
+          "pred": "2:286-286",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 934.3
+        },
+        {
+          "id": "Alafasy_128kbps_59:22",
+          "status": "recognized",
+          "pred": "59:22-22",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 219.4
+        },
+        {
+          "id": "Alafasy_128kbps_103:2",
+          "status": "recognized",
+          "pred": "103:2-2",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 82.0
+        },
+        {
+          "id": "Abdurrahmaan_As-Sudais_192kbps_3:185",
+          "status": "recognized",
+          "pred": "3:185-185",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 535.4
+        },
+        {
+          "id": "Abdurrahmaan_As-Sudais_192kbps_24:35",
+          "status": "recognized",
+          "pred": "24:35-35",
+          "score": 0.994,
+          "wer": 0.042,
+          "cer": 0.01,
+          "asr_ms": 1005.0
+        },
+        {
+          "id": "Abdurrahmaan_As-Sudais_192kbps_114:4",
+          "status": "recognized",
+          "pred": "114:4-4",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 105.4
+        },
+        {
+          "id": "Saood_ash-Shuraym_128kbps_56:1",
+          "status": "recognized",
+          "pred": "56:1-1",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 37.1
+        },
+        {
+          "id": "Saood_ash-Shuraym_128kbps_87:1",
+          "status": "recognized",
+          "pred": "87:1-1",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 37.6
+        }
+      ],
+      "multi_ayah": [
+        {
+          "id": "Husary_128kbps_1:2-4",
+          "status": "partial",
+          "pred": "1:2-4",
+          "score": 0.91
+        },
+        {
+          "id": "Husary_128kbps_112:1-4",
+          "status": "recognized",
+          "pred": "112:1-4",
+          "score": 1.0
+        },
+        {
+          "id": "Alafasy_128kbps_108:1-3",
+          "status": "recognized",
+          "pred": "108:1-3",
+          "score": 1.0
+        },
+        {
+          "id": "Alafasy_128kbps_67:1-2",
+          "status": "recognized",
+          "pred": "67:1-2",
+          "score": 0.97
+        },
+        {
+          "id": "Minshawy_Mujawwad_192kbps_94:1-4",
+          "status": "recognized",
+          "pred": "94:1-4",
+          "score": 0.955
+        },
+        {
+          "id": "Abdurrahmaan_As-Sudais_192kbps_113:1-5",
+          "status": "recognized",
+          "pred": "113:1-5",
+          "score": 0.948
+        }
+      ],
+      "partial_ayah": [
+        {
+          "id": "partial_Husary_128kbps_2:255",
+          "status": "partial",
+          "pred": "2:255-255",
+          "starts_mid": true,
+          "ends_mid": true,
+          "score": 0.972
+        },
+        {
+          "id": "partial_Alafasy_128kbps_2:286",
+          "status": "partial",
+          "pred": "2:286-286",
+          "starts_mid": true,
+          "ends_mid": true,
+          "score": 0.93
+        },
+        {
+          "id": "partial_Abdurrahmaan_As-Sudais_192kbps_24:35",
+          "status": "partial",
+          "pred": "24:35-35",
+          "starts_mid": true,
+          "ends_mid": true,
+          "score": 0.909
+        }
+      ],
+      "local_surah": [
+        {
+          "id": "local_عبدالله كامل_s88",
+          "expected_surah": 88,
+          "status": "recognized",
+          "pred": "88:6-6",
+          "score": 0.972
+        },
+        {
+          "id": "local_عبد الباسط عبد الصمد_s88",
+          "expected_surah": 88,
+          "status": "partial",
+          "pred": "88:6-7",
+          "score": 0.956
+        },
+        {
+          "id": "local_محمد صديق المنشاوي_s88",
+          "expected_surah": 88,
+          "status": "partial",
+          "pred": "88:3-4",
+          "score": 0.904
+        },
+        {
+          "id": "local_مشاري العفاسي_s88",
+          "expected_surah": 88,
+          "status": "partial",
+          "pred": "88:6-7",
+          "score": 0.825
+        },
+        {
+          "id": "local_ماهر المعيقلي_s88",
+          "expected_surah": 88,
+          "status": "partial",
+          "pred": "88:7-10",
+          "score": 0.88
+        },
+        {
+          "id": "local_أحمد العجمي_s88",
+          "expected_surah": 88,
+          "status": "recognized",
+          "pred": "88:7-8",
+          "score": 0.881
+        },
+        {
+          "id": "local_علي الحذيفي_s88",
+          "expected_surah": 88,
+          "status": "recognized",
+          "pred": "88:5-6",
+          "score": 0.982
+        },
+        {
+          "id": "local_فارس عباد_s88",
+          "expected_surah": 88,
+          "status": "partial",
+          "pred": "88:6-7",
+          "score": 0.976
+        },
+        {
+          "id": "local_إدريس أبكر_s88",
+          "expected_surah": 88,
+          "status": "partial",
+          "pred": "88:7-8",
+          "score": 0.83
+        },
+        {
+          "id": "local_رعد الكردي_s88",
+          "expected_surah": 88,
+          "status": "partial",
+          "pred": "88:5-6",
+          "score": 0.934
+        },
+        {
+          "id": "local_حسن صالح_s88",
+          "expected_surah": 88,
+          "status": "partial",
+          "pred": "88:7-9",
+          "score": 0.678
+        },
+        {
+          "id": "local_محمد سعد_s88",
+          "expected_surah": 88,
+          "status": "recognized",
+          "pred": "88:6-7",
+          "score": 0.964
+        },
+        {
+          "id": "local_ياسر القحطاني_s88",
+          "expected_surah": 88,
+          "status": "partial",
+          "pred": "88:6-7",
+          "score": 0.906
+        },
+        {
+          "id": "local_سعد الغامدي_s88",
+          "expected_surah": 88,
+          "status": "partial",
+          "pred": "88:6-7",
+          "score": 0.981
+        },
+        {
+          "id": "local_محمد الطبلاوي_s88",
+          "expected_surah": 88,
+          "status": "partial",
+          "pred": "37:22-22",
+          "score": 0.941
+        },
+        {
+          "id": "local_محمد جبريل_s88",
+          "expected_surah": 88,
+          "status": "partial",
+          "pred": "2:253-253",
+          "score": 0.96
+        }
+      ],
+      "negative": [
+        {
+          "id": "silence_10s",
+          "status": "not_recognized",
+          "raw_transcript": "",
+          "score": 0.0,
+          "char_sim": 0.0
+        },
+        {
+          "id": "white_noise_10s",
+          "status": "not_recognized",
+          "raw_transcript": "ن",
+          "score": 0.0,
+          "char_sim": 0.0
+        },
+        {
+          "id": "musical_tone_10s",
+          "status": "not_recognized",
+          "raw_transcript": "",
+          "score": 0.0,
+          "char_sim": 0.0
+        },
+        {
+          "id": "very_short_0.5s",
+          "status": "insufficient_audio",
+          "raw_transcript": "",
+          "score": 0.0,
+          "char_sim": 0.0
+        },
+        {
+          "id": "adhan_slice_0",
+          "status": "not_recognized",
+          "raw_transcript": "ول اله اتوت",
+          "score": 0.68,
+          "char_sim": 1.0
+        },
+        {
+          "id": "adhan_slice_1",
+          "status": "partial",
+          "raw_transcript": "لرما  اله الا اللوه",
+          "score": 0.831,
+          "char_sim": 0.923
+        },
+        {
+          "id": "adhan_slice_2",
+          "status": "not_recognized",
+          "raw_transcript": "حسهب ان محمد سول الناس",
+          "score": 0.616,
+          "char_sim": 1.0
+        },
+        {
+          "id": "adhan_slice_3",
+          "status": "not_recognized",
+          "raw_transcript": "حربنام",
+          "score": 0.0,
+          "char_sim": 0.0
+        }
+      ]
+    }
+  },
+  "small": {
+    "model": "quran-asr-small-int8",
+    "model_size_mb": 34.41,
+    "single_ayah_count": 16,
+    "single_ayah_surah_acc": 93.8,
+    "single_ayah_exact_acc": 93.8,
+    "single_ayah_coverage": 93.8,
+    "multi_ayah_count": 6,
+    "multi_ayah_surah_acc": 100.0,
+    "multi_ayah_exact_range_acc": 83.3,
+    "partial_ayah_count": 3,
+    "partial_ayah_acc": 66.7,
+    "basmala_prefix_ok": 1,
+    "ambiguous_detected": "2/2",
+    "local_10s_count": 16,
+    "local_10s_surah_acc": 87.5,
+    "local_10s_coverage": 100.0,
+    "negative_count": 8,
+    "negative_false_accept_rate": 0.0,
+    "mean_wer_pct": 2.11,
+    "mean_cer_pct": 1.44,
+    "median_asr_latency_ms": 176.6,
+    "mean_asr_latency_ms": 304.3,
+    "median_match_latency_ms": 410.6,
+    "py_peak_mem_mb": 0.23,
+    "details": {
+      "single_ayah": [
+        {
+          "id": "Husary_128kbps_1:2",
+          "status": "ambiguous",
+          "pred": "1:2-2",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 101.8
+        },
+        {
+          "id": "Husary_128kbps_2:255",
+          "status": "recognized",
+          "pred": "2:255-255",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 1377.8
+        },
+        {
+          "id": "Husary_128kbps_18:10",
+          "status": "recognized",
+          "pred": "18:10-10",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 497.4
+        },
+        {
+          "id": "Husary_128kbps_36:58",
+          "status": "recognized",
+          "pred": "36:58-58",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 180.0
+        },
+        {
+          "id": "Husary_128kbps_67:2",
+          "status": "recognized",
+          "pred": "67:2-2",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 404.8
+        },
+        {
+          "id": "Minshawy_Mujawwad_192kbps_19:4",
+          "status": "recognized",
+          "pred": "19:4-4",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 521.8
+        },
+        {
+          "id": "Minshawy_Mujawwad_192kbps_93:3",
+          "status": "recognized",
+          "pred": "93:3-3",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 115.1
+        },
+        {
+          "id": "Minshawy_Mujawwad_192kbps_112:1",
+          "status": "recognized",
+          "pred": "112:1-1",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 76.6
+        },
+        {
+          "id": "Alafasy_128kbps_2:286",
+          "status": "recognized",
+          "pred": "2:286-286",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 1147.1
+        },
+        {
+          "id": "Alafasy_128kbps_59:22",
+          "status": "recognized",
+          "pred": "59:22-22",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 261.4
+        },
+        {
+          "id": "Alafasy_128kbps_103:2",
+          "status": "recognized",
+          "pred": "103:2-2",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 96.4
+        },
+        {
+          "id": "Abdurrahmaan_As-Sudais_192kbps_3:185",
+          "status": "recognized",
+          "pred": "3:185-185",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 683.3
+        },
+        {
+          "id": "Abdurrahmaan_As-Sudais_192kbps_24:35",
+          "status": "recognized",
+          "pred": "24:35-35",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 1205.1
+        },
+        {
+          "id": "Abdurrahmaan_As-Sudais_192kbps_114:4",
+          "status": "recognized",
+          "pred": "114:4-4",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 100.8
+        },
+        {
+          "id": "Saood_ash-Shuraym_128kbps_56:1",
+          "status": "recognized",
+          "pred": "56:1-1",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 44.4
+        },
+        {
+          "id": "Saood_ash-Shuraym_128kbps_87:1",
+          "status": "recognized",
+          "pred": "87:1-1",
+          "score": 1.0,
+          "wer": 0.0,
+          "cer": 0.0,
+          "asr_ms": 44.1
+        }
+      ],
+      "multi_ayah": [
+        {
+          "id": "Husary_128kbps_1:2-4",
+          "status": "recognized",
+          "pred": "1:2-3",
+          "score": 1.0
+        },
+        {
+          "id": "Husary_128kbps_112:1-4",
+          "status": "recognized",
+          "pred": "112:1-4",
+          "score": 1.0
+        },
+        {
+          "id": "Alafasy_128kbps_108:1-3",
+          "status": "recognized",
+          "pred": "108:1-3",
+          "score": 1.0
+        },
+        {
+          "id": "Alafasy_128kbps_67:1-2",
+          "status": "recognized",
+          "pred": "67:1-2",
+          "score": 1.0
+        },
+        {
+          "id": "Minshawy_Mujawwad_192kbps_94:1-4",
+          "status": "recognized",
+          "pred": "94:1-4",
+          "score": 1.0
+        },
+        {
+          "id": "Abdurrahmaan_As-Sudais_192kbps_113:1-5",
+          "status": "recognized",
+          "pred": "113:1-5",
+          "score": 0.967
+        }
+      ],
+      "partial_ayah": [
+        {
+          "id": "partial_Husary_128kbps_2:255",
+          "status": "ambiguous",
+          "pred": "2:255-255",
+          "starts_mid": true,
+          "ends_mid": true,
+          "score": 0.836
+        },
+        {
+          "id": "partial_Alafasy_128kbps_2:286",
+          "status": "partial",
+          "pred": "2:286-286",
+          "starts_mid": true,
+          "ends_mid": true,
+          "score": 0.904
+        },
+        {
+          "id": "partial_Abdurrahmaan_As-Sudais_192kbps_24:35",
+          "status": "partial",
+          "pred": "24:35-35",
+          "starts_mid": true,
+          "ends_mid": true,
+          "score": 0.947
+        }
+      ],
+      "local_surah": [
+        {
+          "id": "local_عبدالله كامل_s88",
+          "expected_surah": 88,
+          "status": "recognized",
+          "pred": "88:6-6",
+          "score": 1.0
+        },
+        {
+          "id": "local_عبد الباسط عبد الصمد_s88",
+          "expected_surah": 88,
+          "status": "partial",
+          "pred": "88:6-7",
+          "score": 1.0
+        },
+        {
+          "id": "local_محمد صديق المنشاوي_s88",
+          "expected_surah": 88,
+          "status": "partial",
+          "pred": "88:3-4",
+          "score": 1.0
+        },
+        {
+          "id": "local_مشاري العفاسي_s88",
+          "expected_surah": 88,
+          "status": "recognized",
+          "pred": "88:6-6",
+          "score": 1.0
+        },
+        {
+          "id": "local_ماهر المعيقلي_s88",
+          "expected_surah": 88,
+          "status": "partial",
+          "pred": "88:7-10",
+          "score": 0.889
+        },
+        {
+          "id": "local_أحمد العجمي_s88",
+          "expected_surah": 88,
+          "status": "recognized",
+          "pred": "88:7-8",
+          "score": 0.939
+        },
+        {
+          "id": "local_علي الحذيفي_s88",
+          "expected_surah": 88,
+          "status": "recognized",
+          "pred": "88:5-6",
+          "score": 1.0
+        },
+        {
+          "id": "local_فارس عباد_s88",
+          "expected_surah": 88,
+          "status": "recognized",
+          "pred": "88:7-7",
+          "score": 0.931
+        },
+        {
+          "id": "local_إدريس أبكر_s88",
+          "expected_surah": 88,
+          "status": "partial",
+          "pred": "88:7-8",
+          "score": 0.869
+        },
+        {
+          "id": "local_رعد الكردي_s88",
+          "expected_surah": 88,
+          "status": "partial",
+          "pred": "88:5-6",
+          "score": 0.952
+        },
+        {
+          "id": "local_حسن صالح_s88",
+          "expected_surah": 88,
+          "status": "partial",
+          "pred": "88:7-9",
+          "score": 0.86
+        },
+        {
+          "id": "local_محمد سعد_s88",
+          "expected_surah": 88,
+          "status": "partial",
+          "pred": "88:6-7",
+          "score": 0.941
+        },
+        {
+          "id": "local_ياسر القحطاني_s88",
+          "expected_surah": 88,
+          "status": "partial",
+          "pred": "88:6-7",
+          "score": 0.94
+        },
+        {
+          "id": "local_سعد الغامدي_s88",
+          "expected_surah": 88,
+          "status": "partial",
+          "pred": "88:6-7",
+          "score": 0.861
+        },
+        {
+          "id": "local_محمد الطبلاوي_s88",
+          "expected_surah": 88,
+          "status": "partial",
+          "pred": "37:22-22",
+          "score": 0.96
+        },
+        {
+          "id": "local_محمد جبريل_s88",
+          "expected_surah": 88,
+          "status": "partial",
+          "pred": "2:253-253",
+          "score": 0.794
+        }
+      ],
+      "negative": [
+        {
+          "id": "silence_10s",
+          "status": "not_recognized",
+          "raw_transcript": "ين",
+          "score": 0.0,
+          "char_sim": 0.0
+        },
+        {
+          "id": "white_noise_10s",
+          "status": "not_recognized",
+          "raw_transcript": "ين",
+          "score": 0.0,
+          "char_sim": 0.0
+        },
+        {
+          "id": "musical_tone_10s",
+          "status": "not_recognized",
+          "raw_transcript": "",
+          "score": 0.0,
+          "char_sim": 0.0
+        },
+        {
+          "id": "very_short_0.5s",
+          "status": "insufficient_audio",
+          "raw_transcript": "",
+          "score": 0.0,
+          "char_sim": 0.0
+        },
+        {
+          "id": "adhan_slice_0",
+          "status": "not_recognized",
+          "raw_transcript": "المدا اليد",
+          "score": 0.643,
+          "char_sim": 0.8
+        },
+        {
+          "id": "adhan_slice_1",
+          "status": "ambiguous",
+          "raw_transcript": "الم لا اله الا الل",
+          "score": 0.808,
+          "char_sim": 1.0
+        },
+        {
+          "id": "adhan_slice_2",
+          "status": "not_recognized",
+          "raw_transcript": "حب انما حنه رسول الل",
+          "score": 0.649,
+          "char_sim": 0.889
+        },
+        {
+          "id": "adhan_slice_3",
+          "status": "not_recognized",
+          "raw_transcript": "فهرقلن",
+          "score": 0.0,
+          "char_sim": 0.0
+        }
+      ]
+    }
+  }
+}
