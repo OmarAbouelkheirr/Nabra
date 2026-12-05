@@ -7,7 +7,7 @@ from typing import Any
 
 import numpy as np
 from scipy.fft import dct
-from scipy.signal import butter, filtfilt, stft
+from scipy.signal import butter, fftconvolve, filtfilt, stft
 
 
 def _hz_to_mel_slaney(freq_hz: np.ndarray | float) -> np.ndarray:
@@ -549,6 +549,74 @@ def simulate_mic_channel(
     noise_power = sig_power / (10.0 ** (snr_db / 10.0))
     noise = rng.normal(0.0, np.sqrt(noise_power), size=y.shape)
     y = y + noise
+    return y.astype(np.float32)
+
+
+def simulate_live_hall_channel(
+    samples: np.ndarray,
+    sample_rate: int,
+    rng: np.random.Generator,
+    crop_sec: float | None = None,
+) -> np.ndarray:
+    """
+    Simulate realistic mosque/prayer-hall reverb + YouTube/PA audio compression + colored ambient noise
+    (optionally cropped to `crop_sec`, e.g. 6s, to match short mic sub-windows).
+    Helps studio-trained reciters (e.g. Mishary Alafasy) generalize to live/taraweeh/YouTube/mic clips
+    without falling into live-hafla reciters' SVM boundaries.
+    """
+    y = samples.astype(np.float64, copy=True)
+    if crop_sec is not None:
+        crop_len = int(round(crop_sec * sample_rate))
+        if 0 < crop_len < y.size:
+            max_off = y.size - crop_len
+            off = int(rng.integers(0, max_off + 1))
+            y = y[off : off + crop_len]
+
+    nyq = sample_rate / 2.0
+
+    # 1. Synthetic exponential-decay mosque / hall impulse response (RT60: 0.40s–1.15s)
+    rt60 = float(rng.uniform(0.40, 1.15))
+    rir_len = min(int(round(rt60 * 0.75 * sample_rate)), int(0.8 * sample_rate))
+    t = np.arange(rir_len, dtype=np.float64) / sample_rate
+    decay = np.exp(-6.9078 * t / max(rt60, 0.1))  # -60 dB at RT60
+    tail = rng.normal(0.0, 1.0, size=rir_len) * decay
+    # Low-pass the reverb tail (halls absorb high frequencies faster than mids)
+    b_lp, a_lp = butter(2, min(3200.0 / nyq, 0.9), btype="low")
+    tail = filtfilt(b_lp, a_lp, tail)
+    tail_norm = float(np.sqrt(np.mean(tail ** 2))) + 1e-12
+    tail = tail / (tail_norm * np.sqrt(rir_len))
+    wet_gain = float(rng.uniform(0.28, 0.58))
+    rir = np.zeros(rir_len, dtype=np.float64)
+    rir[0] = 1.0
+    # Add 2 distinct early reflections + diffuse mosque tail
+    for d_s, g_r in [(rng.uniform(0.02, 0.05), rng.uniform(0.18, 0.35)), (rng.uniform(0.06, 0.12), rng.uniform(0.10, 0.22))]:
+        idx = int(d_s * sample_rate)
+        if idx < rir_len:
+            rir[idx] += float(g_r)
+    rir += wet_gain * tail
+    y = fftconvolve(y, rir, mode="full")[: y.size]
+
+    # 2. Random EQ + PA/YouTube bandwidth + gentle soft-clip dynamic compression
+    y = _apply_random_eq(y, sample_rate, rng)
+    low_hz = float(rng.uniform(110.0, 290.0))
+    high_hz = float(rng.uniform(3400.0, 6200.0))
+    b, a = butter(4, [low_hz / nyq, min(high_hz / nyq, 0.95)], btype="band")
+    y = filtfilt(b, a, y)
+
+    rms = float(np.sqrt(np.mean(y ** 2))) + 1e-8
+    drive = float(rng.uniform(1.2, 2.2))
+    y = np.tanh((y / rms) * 0.35 * drive) * rms
+
+    # 3. Colored low-frequency ambient noise (1/f mosque AC / room hum)
+    snr_db = float(rng.uniform(13.0, 24.0))
+    white = rng.normal(0.0, 1.0, size=y.shape)
+    spec_n = np.fft.rfft(white)
+    freqs = np.fft.rfftfreq(y.size, d=1.0 / sample_rate)
+    pink = np.fft.irfft(spec_n / np.sqrt(np.maximum(freqs, 40.0)), n=y.size)
+    pink_rms = float(np.sqrt(np.mean(pink ** 2))) + 1e-12
+    sig_rms = float(np.sqrt(np.mean(y ** 2))) + 1e-12
+    noise_rms = sig_rms / (10.0 ** (snr_db / 20.0))
+    y = y + pink * (noise_rms / pink_rms)
     return y.astype(np.float32)
 
 

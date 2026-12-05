@@ -24,6 +24,7 @@ from .audio import (
     extract_features,
     find_valid_segments,
     pick_spread_indices,
+    simulate_live_hall_channel,
     simulate_mic_channel,
 )
 from .config import PROJECT_ROOT, load_config
@@ -322,6 +323,169 @@ def extract_balanced_dataset(
     return segments_df, X, round(extraction_sec, 3)
 
 
+def _extract_live_hall_worker(
+    args: tuple[str, list[dict[str, Any]], dict[str, Any], float, int, str]
+) -> tuple[list[dict[str, Any]], list[np.ndarray]]:
+    fpath, seg_metas, cfg, segment_sec, seed, cache_file_str = args
+    cache_path = Path(cache_file_str)
+    if cache_path.exists():
+        data = np.load(cache_path, allow_pickle=True)
+        rows_out = json.loads(str(data["rows_json"].item()))
+        feats_arr = data["features"]
+        return rows_out, [feats_arr[i] for i in range(feats_arr.shape[0])]
+
+    sr = int(cfg["audio"]["sample_rate"])
+    samples = decode_audio_file_ffmpeg(fpath, sample_rate=sr)
+    rng = np.random.default_rng(seed)
+    seg_len = int(round(segment_sec * sr))
+
+    rows_out: list[dict[str, Any]] = []
+    feats_out: list[np.ndarray] = []
+    for idx_s, meta in enumerate(seg_metas):
+        s0 = int(round(float(meta["start_sec"]) * sr))
+        s1 = min(samples.size, s0 + seg_len)
+        if s1 - s0 < int(6.0 * sr):
+            continue
+        clip = samples[s0:s1]
+        # Alternate between 10s mosque/YouTube reverb and 6s reverberant mic sub-window
+        crop_sec = 6.0 if (idx_s % 2 == 1) else None
+        aug = simulate_live_hall_channel(clip, sr, rng, crop_sec=crop_sec)
+        feats_out.append(extract_features(aug, cfg))
+        rows_out.append(
+            {
+                "reciter_name": meta["reciter_name"],
+                "surah_num": int(meta["surah_num"]),
+                "channel": "live_hall_6s" if crop_sec is not None else "live_hall_10s",
+            }
+        )
+
+    if feats_out:
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(
+            cache_path,
+            features=np.vstack(feats_out),
+            rows_json=np.array(json.dumps(rows_out, ensure_ascii=False)),
+        )
+    return rows_out, feats_out
+
+
+def extract_live_hall_train_augmentations(
+    segments_df: pd.DataFrame,
+    cfg: dict[str, Any],
+    segment_sec: float,
+    per_reciter_budget: int = 66,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """
+    Fast, cached live-hall / mosque reverb + 6s augmentation strictly on training segments.
+    Preserves all existing clean/mic_narrow caches and adds ~66 reverberant clips per reciter.
+    """
+    t0 = time.perf_counter()
+    clean_train = segments_df[
+        (segments_df["split"] == "train")
+        & (segments_df["is_known"])
+        & (segments_df["channel"] == "clean")
+    ]
+    if clean_train.empty:
+        return np.empty((0, 0)), np.empty((0,), dtype=object), np.empty((0,), dtype=int)
+
+    # Pick ~per_reciter_budget evenly spread clean training segments per reciter
+    picked_rows: list[dict[str, Any]] = []
+    for _, grp in clean_train.groupby("reciter_name", sort=True):
+        grp_sorted = grp.sort_values(["surah_num", "start_sec"])
+        idxs = pick_spread_indices(len(grp_sorted), min(per_reciter_budget, len(grp_sorted)))
+        for i in idxs:
+            r = grp_sorted.iloc[i]
+            picked_rows.append(
+                {
+                    "file_path": str(r["file_path"]),
+                    "reciter_name": str(r["reciter_name"]),
+                    "surah_num": int(r["surah_num"]),
+                    "start_sec": float(r["start_sec"]),
+                }
+            )
+
+    by_file: dict[str, list[dict[str, Any]]] = {}
+    for item in picked_rows:
+        by_file.setdefault(item["file_path"], []).append(item)
+
+    cache_dir = PROJECT_ROOT / "models" / "embedding_cache"
+    base_seed = int(cfg.get("random_seed", 42)) + 7777
+    backend = str(cfg.get("feature_backend", "speaker_embedding"))
+    raw_encoders = cfg.get("speaker_encoder_models")
+    encoder_list = (
+        [str(m) for m in raw_encoders]
+        if backend == "speaker_embedding" and isinstance(raw_encoders, list) and raw_encoders
+        else ([str(cfg.get("speaker_encoder_model", ""))] if backend == "speaker_embedding" else ["mfcc"])
+    )
+
+    cpu_count = os.cpu_count() or 4
+    proc_workers = max(2, min(cpu_count // 2, 6))
+    per_encoder_mats: list[np.ndarray] = []
+    meta_rows: list[dict[str, Any]] = []
+    file_items = sorted(by_file.items())
+
+    for enc_idx, enc_rel in enumerate(encoder_list):
+        sub_cfg = (
+            {**cfg, "speaker_encoder_model": enc_rel, "speaker_encoder_models": [enc_rel]}
+            if backend == "speaker_embedding"
+            else cfg
+        )
+        tasks = []
+        hits = 0
+        for fpath, metas in file_items:
+            p = Path(fpath)
+            st = p.stat()
+            sig_starts = ",".join(f"{m['start_sec']:.1f}" for m in metas)
+            fseed = base_seed + int(hashlib.sha1(fpath.encode("utf-8")).hexdigest()[:6], 16) % 10000
+            raw_key = f"live_hall_v1|{fpath}|{st.st_size}|{int(st.st_mtime)}|{segment_sec}|{enc_rel}|{sig_starts}|{fseed}"
+            ckey = hashlib.sha1(raw_key.encode("utf-8")).hexdigest()
+            cfile = cache_dir / f"live_{ckey}.npz"
+            if cfile.exists():
+                hits += 1
+            tasks.append((fpath, metas, sub_cfg, segment_sec, fseed, str(cfile)))
+
+        enc_name = Path(enc_rel).name if backend == "speaker_embedding" else "mfcc"
+        print(f"[Live-Hall Aug {enc_idx + 1}/{len(encoder_list)}] {enc_name}: cache hits {hits}/{len(tasks)}", flush=True)
+
+        enc_rows: list[dict[str, Any]] = []
+        enc_feats: list[np.ndarray] = []
+        if hits == len(tasks):
+            for t in tasks:
+                r_out, f_out = _extract_live_hall_worker(t)
+                enc_rows.extend(r_out)
+                enc_feats.extend(f_out)
+        else:
+            done = 0
+            with ProcessPoolExecutor(max_workers=proc_workers) as pool:
+                for r_out, f_out in pool.map(_extract_live_hall_worker, tasks):
+                    enc_rows.extend(r_out)
+                    enc_feats.extend(f_out)
+                    done += 1
+                    if done % 60 == 0 or done == len(tasks):
+                        print(f"  -> live-hall {enc_name}: {done}/{len(tasks)} files done", flush=True)
+
+        if enc_idx == 0:
+            meta_rows = enc_rows
+        mat = np.vstack(enc_feats)
+        if backend == "speaker_embedding":
+            mat = mat / (np.linalg.norm(mat, axis=1, keepdims=True) + 1e-12)
+        per_encoder_mats.append(mat)
+
+    if len(per_encoder_mats) == 1:
+        X_aug = per_encoder_mats[0]
+    else:
+        from .audio import get_speaker_encoder_weights
+
+        enc_weights = get_speaker_encoder_weights(cfg, len(per_encoder_mats))
+        X_aug = np.hstack([m * np.sqrt(w) for m, w in zip(per_encoder_mats, enc_weights)])
+        X_aug = X_aug / (np.linalg.norm(X_aug, axis=1, keepdims=True) + 1e-12)
+
+    y_aug = np.array([r["reciter_name"] for r in meta_rows], dtype=object)
+    g_aug = np.array([r["surah_num"] for r in meta_rows], dtype=int)
+    print(f"Prepared {len(y_aug)} live-hall/6s train augmentations in {time.perf_counter() - t0:.1f}s", flush=True)
+    return X_aug, y_aug, g_aug
+
+
 def compute_svm_ranking_scores(model: Pipeline, X: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """
     Compute raw SVM OvR decision_function scores for each sample.
@@ -493,11 +657,23 @@ def run_experiment(
     y_train = segments_df.loc[train_mask, "reciter_name"].to_numpy()
     g_train = segments_df.loc[train_mask, "surah_num"].to_numpy().copy()
 
+    # Append live-hall / mosque reverb + 6s augmentations strictly to training data
+    if segment_sec >= 9.0:
+        X_live, y_live, g_live = extract_live_hall_train_augmentations(
+            segments_df=segments_df,
+            cfg=cfg,
+            segment_sec=segment_sec,
+            per_reciter_budget=66,
+        )
+        if len(y_live) > 0:
+            X_train = np.vstack([X_train, X_live])
+            y_train = np.concatenate([y_train, y_live])
+            g_train = np.concatenate([g_train, g_live])
+
     # For reciters with fewer than 6 train surah groups (e.g., 1-5 long recordings),
     # divide their segments into 6 contiguous temporal blocks for internal CV only so every CV fold includes all reciters.
-    train_sub_df = segments_df.loc[train_mask].reset_index(drop=True)
-    for rec_name, grp_idx in train_sub_df.groupby("reciter_name").groups.items():
-        idx_arr = np.asarray(grp_idx)
+    for rec_name in np.unique(y_train):
+        idx_arr = np.where(y_train == rec_name)[0]
         if len(np.unique(g_train[idx_arr])) < 6:
             train_surah_slots = sorted(cfg["splits"]["train"])[:6]
             blocks = np.array_split(idx_arr, len(train_surah_slots))
@@ -527,7 +703,7 @@ def run_experiment(
 
     # 1. Tune SVM (RBF) inside train with GroupKFold by surah
     svm_grid = (
-        [{"C": c, "gamma": g} for c in [2.0, 5.0] for g in ["scale", 1.5]]
+        [{"C": c, "gamma": 1.5} for c in [5.0, 10.0]]
         if use_l2
         else [{"C": c, "gamma": g} for c in [0.5, 1.0, 2.0, 5.0, 10.0] for g in ["scale", 0.002, 0.005, 0.01]]
     )
