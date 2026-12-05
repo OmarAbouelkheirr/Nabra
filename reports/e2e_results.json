@@ -29,11 +29,13 @@
       "محمد حامد السلكاوي",
       "محمد سعد",
       "محمد صديق المنشاوي",
+      "محمود خليل الحصري",
       "مشاري العفاسي",
       "مصطفى إسماعيل",
+      "ياسر الدوسري",
       "ياسر القحطاني"
     ],
-    "rejection_threshold": 0.0095,
+    "rejection_threshold": -0.13,
     "segment_sec": 10.0
   },
   "upload_tests": [
@@ -44,8 +46,8 @@
       "expected_known": true,
       "predicted": "عبدالله كامل",
       "is_known": true,
-      "ranking_score": 1.009,
-      "elapsed_ms": 1382.8,
+      "ranking_score": 1.045,
+      "elapsed_ms": 1639.7,
       "passed": true
     },
     {
@@ -55,8 +57,8 @@
       "expected_known": true,
       "predicted": "عبد الباسط عبد الصمد",
       "is_known": true,
-      "ranking_score": 0.642,
-      "elapsed_ms": 882.1,
+      "ranking_score": 0.891,
+      "elapsed_ms": 1000.3,
       "passed": true
     },
     {
@@ -66,8 +68,8 @@
       "expected_known": true,
       "predicted": "محمد صديق المنشاوي",
       "is_known": true,
-      "ranking_score": 1.277,
-      "elapsed_ms": 856.7,
+      "ranking_score": 1.451,
+      "elapsed_ms": 1063.6,
       "passed": true
     },
     {
@@ -77,8 +79,8 @@
       "expected_known": true,
       "predicted": "مشاري العفاسي",
       "is_known": true,
-      "ranking_score": 1.375,
-      "elapsed_ms": 839.2,
+      "ranking_score": 1.307,
+      "elapsed_ms": 1411.8,
       "passed": true
     },
     {
@@ -88,8 +90,8 @@
       "expected_known": true,
       "predicted": "ماهر المعيقلي",
       "is_known": true,
-      "ranking_score": 0.877,
-      "elapsed_ms": 832.3,
+      "ranking_score": 0.945,
+      "elapsed_ms": 973.8,
       "passed": true
     },
     {
@@ -99,8 +101,8 @@
       "expected_known": true,
       "predicted": "أحمد العجمي",
       "is_known": true,
-      "ranking_score": 0.965,
-      "elapsed_ms": 835.7,
+      "ranking_score": 0.972,
+      "elapsed_ms": 1457.1,
       "passed": true
     },
     {
@@ -110,8 +112,8 @@
       "expected_known": true,
       "predicted": "علي الحذيفي",
       "is_known": true,
-      "ranking_score": 1.237,
-      "elapsed_ms": 852.4,
+      "ranking_score": 1.167,
+      "elapsed_ms": 932.2,
       "passed": true
     },
     {
@@ -121,8 +123,8 @@
       "expected_known": true,
       "predicted": "فارس عباد",
       "is_known": true,
-      "ranking_score": 0.978,
-      "elapsed_ms": 846.1,
+      "ranking_score": 0.922,
+      "elapsed_ms": 988.5,
       "passed": true
     },
     {
@@ -132,8 +134,8 @@
       "expected_known": true,
       "predicted": "إدريس أبكر",
       "is_known": true,
-      "ranking_score": 0.769,
-      "elapsed_ms": 845.6,
+      "ranking_score": 0.854,
+      "elapsed_ms": 949.1,
       "passed": true
     },
     {
@@ -143,8 +145,8 @@
       "expected_known": true,
       "predicted": "رعد الكردي",
       "is_known": true,
-      "ranking_score": 0.99,
-      "elapsed_ms": 838.6,
+      "ranking_score": 1.031,
+      "elapsed_ms": 985.1,
       "passed": true
     },
     {
@@ -154,8 +156,8 @@
       "expected_known": true,
       "predicted": "حسن صالح",
       "is_known": true,
-      "ranking_score": 1.067,
-      "elapsed_ms": 839.1,
+      "ranking_score": 1.045,
+      "elapsed_ms": 1439.1,
       "passed": true
     },
     {
@@ -165,8 +167,8 @@
       "expected_known": true,
       "predicted": "محمد سعد",
       "is_known": true,
-      "ranking_score": 1.214,
-      "elapsed_ms": 829.8,
+      "ranking_score": 1.168,
+      "elapsed_ms": 1070.4,
       "passed": true
     },
     {
@@ -176,8 +178,8 @@
       "expected_known": true,
       "predicted": "ياسر القحطاني",
       "is_known": true,
-      "ranking_score": 1.333,
-      "elapsed_ms": 923.1,
+      "ranking_score": 1.521,
+      "elapsed_ms": 979.7,
       "passed": true
     },
     {
@@ -187,8 +189,8 @@
       "expected_known": true,
       "predicted": "سعد الغامدي",
       "is_known": true,
-      "ranking_score": 0.422,
-      "elapsed_ms": 861.6,
+      "ranking_score": 0.437,
+      "elapsed_ms": 1084.4,
       "passed": true
     },
     {
@@ -198,8 +200,8 @@
       "expected_known": true,
       "predicted": "محمد الطبلاوي",
       "is_known": true,
-      "ranking_score": 0.059,
-      "elapsed_ms": 831.5,
+      "ranking_score": 0.019,
+      "elapsed_ms": 977.5,
       "passed": true
     },
     {
@@ -209,42 +211,42 @@
       "expected_known": true,
       "predicted": "محمد جبريل",
       "is_known": true,
-      "ranking_score": 0.814,
-      "elapsed_ms": 843.8,
+      "ranking_score": 0.801,
+      "elapsed_ms": 925.5,
       "passed": true
     },
     {
       "case": "الطنطاوي",
-      "source_file": "D:\\صوتيات\\القرآن الكريم\\الطنطاوى\\الزخرف والدخان.mp3",
+      "source_file": "D:\\صوتيات\\القرآن الكريم\\الطنطاوى\\الأنبياء  الطنطاوي.MP3",
       "start_sec": 25.0,
       "expected_known": true,
-      "predicted": "القارئ غير معروف",
-      "is_known": false,
-      "ranking_score": -0.009,
-      "elapsed_ms": 823.2,
-      "passed": false
+      "predicted": "الطنطاوي",
+      "is_known": true,
+      "ranking_score": 0.007,
+      "elapsed_ms": 945.0,
+      "passed": true
     },
     {
       "case": "محمد الليثي",
-      "source_file": "D:\\صوتيات\\القرآن الكريم\\محمد الليثي\\طه.mp3",
+      "source_file": "D:\\صوتيات\\القرآن الكريم\\محمد الليثي\\ماتيسر من سورة الأعراف.mp3",
       "start_sec": 25.0,
       "expected_known": true,
-      "predicted": "القارئ غير معروف",
-      "is_known": false,
-      "ranking_score": -0.251,
-      "elapsed_ms": 825.3,
-      "passed": false
+      "predicted": "محمد الليثي",
+      "is_known": true,
+      "ranking_score": 0.399,
+      "elapsed_ms": 909.1,
+      "passed": true
     },
     {
       "case": "رأفت حسين",
-      "source_file": "D:\\صوتيات\\القرآن الكريم\\رأفت حسين\\رافت الرحمن.mp3",
+      "source_file": "D:\\صوتيات\\القرآن الكريم\\رأفت حسين\\الانسان @@@@@@@.mp3",
       "start_sec": 25.0,
       "expected_known": true,
-      "predicted": "القارئ غير معروف",
-      "is_known": false,
-      "ranking_score": -0.549,
-      "elapsed_ms": 819.2,
-      "passed": false
+      "predicted": "رأفت حسين",
+      "is_known": true,
+      "ranking_score": 0.165,
+      "elapsed_ms": 882.0,
+      "passed": true
     },
     {
       "case": "السيد متولي",
@@ -253,19 +255,19 @@
       "expected_known": true,
       "predicted": "السيد متولي",
       "is_known": true,
-      "ranking_score": 0.33,
-      "elapsed_ms": 820.3,
+      "ranking_score": 0.341,
+      "elapsed_ms": 899.8,
       "passed": true
     },
     {
       "case": "حجاج الهنداوي",
-      "source_file": "D:\\صوتيات\\القرآن الكريم\\حجاج الهنداوى\\108-110.mp3",
+      "source_file": "D:\\صوتيات\\القرآن الكريم\\حجاج الهنداوى\\093.mp3",
       "start_sec": 25.0,
       "expected_known": true,
       "predicted": "حجاج الهنداوي",
       "is_known": true,
-      "ranking_score": 0.48,
-      "elapsed_ms": 838.4,
+      "ranking_score": -0.002,
+      "elapsed_ms": 924.9,
       "passed": true
     },
     {
@@ -273,11 +275,11 @@
       "source_file": "D:\\صوتيات\\القرآن الكريم\\راغب مصطفى غلوش\\163.mp3",
       "start_sec": 25.0,
       "expected_known": true,
-      "predicted": "القارئ غير معروف",
-      "is_known": false,
-      "ranking_score": 0.006,
-      "elapsed_ms": 829.2,
-      "passed": false
+      "predicted": "راغب مصطفى غلوش",
+      "is_known": true,
+      "ranking_score": -0.033,
+      "elapsed_ms": 937.2,
+      "passed": true
     },
     {
       "case": "السيد السعيد",
@@ -286,19 +288,19 @@
       "expected_known": true,
       "predicted": "السيد السعيد",
       "is_known": true,
-      "ranking_score": 0.273,
-      "elapsed_ms": 826.4,
+      "ranking_score": 0.298,
+      "elapsed_ms": 982.6,
       "passed": true
     },
     {
       "case": "محمد السيد ضيف",
-      "source_file": "D:\\صوتيات\\القرآن الكريم\\محمد السيد ضيف\\البروج11.MP3",
+      "source_file": "D:\\صوتيات\\القرآن الكريم\\محمد السيد ضيف\\البروج.MP3",
       "start_sec": 25.0,
       "expected_known": true,
       "predicted": "محمد السيد ضيف",
       "is_known": true,
-      "ranking_score": 0.631,
-      "elapsed_ms": 837.8,
+      "ranking_score": 0.89,
+      "elapsed_ms": 907.5,
       "passed": true
     },
     {
@@ -308,8 +310,8 @@
       "expected_known": true,
       "predicted": "محمد حامد السلكاوي",
       "is_known": true,
-      "ranking_score": 1.197,
-      "elapsed_ms": 834.2,
+      "ranking_score": 1.236,
+      "elapsed_ms": 921.1,
       "passed": true
     },
     {
@@ -319,8 +321,8 @@
       "expected_known": true,
       "predicted": "أبو الوفا الصعيدي",
       "is_known": true,
-      "ranking_score": 1.13,
-      "elapsed_ms": 822.3,
+      "ranking_score": 1.161,
+      "elapsed_ms": 918.1,
       "passed": true
     },
     {
@@ -330,8 +332,8 @@
       "expected_known": true,
       "predicted": "رعد الكردي",
       "is_known": true,
-      "ranking_score": 0.049,
-      "elapsed_ms": 836.1,
+      "ranking_score": 0.166,
+      "elapsed_ms": 887.7,
       "passed": false
     },
     {
@@ -341,8 +343,8 @@
       "expected_known": true,
       "predicted": "القارئ غير معروف",
       "is_known": false,
-      "ranking_score": -0.7,
-      "elapsed_ms": 864.8,
+      "ranking_score": -0.753,
+      "elapsed_ms": 911.7,
       "passed": false
     },
     {
@@ -352,19 +354,30 @@
       "expected_known": true,
       "predicted": "مصطفى إسماعيل",
       "is_known": true,
-      "ranking_score": 0.673,
-      "elapsed_ms": 833.6,
+      "ranking_score": 0.684,
+      "elapsed_ms": 982.7,
       "passed": true
     },
     {
-      "case": "ياسر الدوسري (غير معروف)",
+      "case": "محمود خليل الحصري",
+      "source_file": "D:\\صوتيات\\القرآن الكريم\\الحصري\\088-Al-ghashiya.mp3",
+      "start_sec": 25.0,
+      "expected_known": true,
+      "predicted": "محمود خليل الحصري",
+      "is_known": true,
+      "ranking_score": 0.988,
+      "elapsed_ms": 896.3,
+      "passed": true
+    },
+    {
+      "case": "ياسر الدوسري",
       "source_file": "D:\\صوتيات\\القرآن الكريم\\ياسر الدوسري\\088.mp3",
       "start_sec": 25.0,
-      "expected_known": false,
-      "predicted": "القارئ غير معروف",
-      "is_known": false,
-      "ranking_score": -0.825,
-      "elapsed_ms": 868.7,
+      "expected_known": true,
+      "predicted": "ياسر الدوسري",
+      "is_known": true,
+      "ranking_score": 1.058,
+      "elapsed_ms": 898.4,
       "passed": true
     }
   ],
@@ -377,8 +390,8 @@
       "expected_known": true,
       "predicted": "عبد الباسط عبد الصمد",
       "is_known": true,
-      "ranking_score": 1.013,
-      "elapsed_ms": 835.1,
+      "ranking_score": 1.183,
+      "elapsed_ms": 926.0,
       "passed": true
     },
     {
@@ -389,20 +402,32 @@
       "expected_known": true,
       "predicted": "مشاري العفاسي",
       "is_known": true,
-      "ranking_score": 1.454,
-      "elapsed_ms": 827.3,
+      "ranking_score": 1.407,
+      "elapsed_ms": 932.0,
       "passed": true
     },
     {
-      "case": "ياسر الدوسري (غير معروف)",
+      "case": "ياسر الدوسري",
       "source_file": "D:\\صوتيات\\القرآن الكريم\\ياسر الدوسري\\089.mp3",
       "start_sec": 35.0,
       "format": "audio/webm (Opus, simulated mic)",
-      "expected_known": false,
-      "predicted": "القارئ غير معروف",
-      "is_known": false,
-      "ranking_score": -0.326,
-      "elapsed_ms": 838.5,
+      "expected_known": true,
+      "predicted": "ياسر الدوسري",
+      "is_known": true,
+      "ranking_score": 0.906,
+      "elapsed_ms": 924.8,
+      "passed": true
+    },
+    {
+      "case": "محمود خليل الحصري",
+      "source_file": "D:\\صوتيات\\القرآن الكريم\\الحصري\\088-Al-ghashiya.mp3",
+      "start_sec": 35.0,
+      "format": "audio/webm (Opus, simulated mic)",
+      "expected_known": true,
+      "predicted": "محمود خليل الحصري",
+      "is_known": true,
+      "ranking_score": 1.315,
+      "elapsed_ms": 1110.2,
       "passed": true
     }
   ],

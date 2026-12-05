@@ -1,6 +1,6 @@
 {
   "active_model_file": "svm_model.joblib",
   "model_type": "svm_rbf",
-  "rejection_threshold": -0.038275,
+  "rejection_threshold": -0.13004,
   "reason": "SVM (RBF) provides calibrated decision_function margins for unknown-reciter rejection and strong generalization on unseen surahs."
 }
