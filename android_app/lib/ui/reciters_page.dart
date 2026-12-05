@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../arabic_text.dart';
+
 class RecitersPage extends StatefulWidget {
   const RecitersPage({super.key, required this.names});
 
@@ -19,26 +21,14 @@ class _RecitersPageState extends State<RecitersPage> {
     super.dispose();
   }
 
-  String _normalizeArabic(String input) {
-    return input
-        .trim()
-        .replaceAll(RegExp(r'[\u064B-\u065F\u0670]'), '')
-        .replaceAll('أ', 'ا')
-        .replaceAll('إ', 'ا')
-        .replaceAll('آ', 'ا')
-        .replaceAll('ى', 'ي')
-        .replaceAll('ة', 'ه')
-        .replaceAll(RegExp(r'\s+'), ' ');
-  }
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final normalizedQuery = _normalizeArabic(_query);
+    final normalizedQuery = normalizeArabic(_query);
     final visible = widget.names.where((name) {
       if (normalizedQuery.isEmpty) return true;
-      return _normalizeArabic(name).contains(normalizedQuery);
+      return normalizeArabic(name).contains(normalizedQuery);
     }).toList();
 
     return Scaffold(

@@ -27,6 +27,7 @@ android_app/.idea/
 android_app/.flutter-plugins
 android_app/.flutter-plugins-dependencies
 android_app/*.iml
+android_app/screenshots/
 android_app/android/.gradle/
 android_app/android/local.properties
 android_app/android/build/

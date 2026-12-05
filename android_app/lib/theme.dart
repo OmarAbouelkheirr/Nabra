@@ -119,5 +119,45 @@ ThemeData buildAppTheme(Brightness brightness) {
       thickness: 1,
       space: 1,
     ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: scheme.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      titleTextStyle: textTheme.titleLarge?.copyWith(
+        fontWeight: FontWeight.w700,
+        color: scheme.onSurface,
+      ),
+      contentTextStyle: textTheme.bodyMedium?.copyWith(
+        color: scheme.onSurfaceVariant,
+        height: 1.55,
+      ),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: scheme.surface,
+      surfaceTintColor: Colors.transparent,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      dragHandleColor: scheme.outlineVariant,
+    ),
+    chipTheme: base.chipTheme.copyWith(
+      labelStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+      side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.8)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+      selectedColor: scheme.primaryContainer,
+      checkmarkColor: scheme.onPrimaryContainer,
+      backgroundColor: scheme.surface,
+    ),
+    listTileTheme: ListTileThemeData(
+      iconColor: scheme.onSurfaceVariant,
+      textColor: scheme.onSurface,
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: scheme.surfaceContainerHigh,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      textStyle: textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+    ),
   );
 }
