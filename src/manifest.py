@@ -154,22 +154,27 @@ def build_manifest(cfg: dict[str, Any] | None = None, output_path: Path | None =
             # For reciters with selected recordings (not full 114 surahs):
             # deduplicate exact copy files (`_(1)`, identical size/duration) and pick distinct files
             # (preferring longer recordings), assigned strictly by file (zero train/val/test leakage!).
-            existing_stems = {p.stem.strip().lower() for p in all_audio}
-            deduped_audio: list[Path] = []
-            seen_sizes: set[int] = set()
+            # Group Windows duplicate copies like `foo_(1).mp3` or `foo (1).mp3` with `foo.mp3`
+            # and keep the highest-bitrate (largest file size) copy.
+            stem_groups: dict[str, list[Path]] = {}
             for p in all_audio:
                 stem_l = p.stem.strip().lower()
-                # Skip Windows duplicate copies like `foo_(1).mp3` or `foo (1).mp3` if `foo` exists
                 base_stem = re.sub(r"[\s_]*\(\d+\)$", "", stem_l).strip()
-                if base_stem != stem_l and base_stem in existing_stems:
-                    duplicate_warnings.append(f"{reciter_name}: skipped copy file {p.name}")
-                    continue
-                fsize = p.stat().st_size
+                stem_groups.setdefault(base_stem, []).append(p)
+
+            deduped_audio: list[Path] = []
+            seen_sizes: set[int] = set()
+            for base_stem, group in stem_groups.items():
+                group.sort(key=lambda p: (-p.stat().st_size, p.name))
+                winner = group[0]
+                for loser in group[1:]:
+                    duplicate_warnings.append(f"{reciter_name}: skipped lower/copy duplicate {loser.name} (kept {winner.name})")
+                fsize = winner.stat().st_size
                 if fsize in seen_sizes:
-                    duplicate_warnings.append(f"{reciter_name}: skipped exact-size duplicate {p.name}")
+                    duplicate_warnings.append(f"{reciter_name}: skipped exact-size duplicate {winner.name}")
                     continue
                 seen_sizes.add(fsize)
-                deduped_audio.append(p)
+                deduped_audio.append(winner)
 
             with_dur_raw = [(p, probe_duration_seconds(p)) for p in deduped_audio]
             # Also skip recordings with near-identical duration (e.g. re-tagged duplicate MP3s)
