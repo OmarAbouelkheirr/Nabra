@@ -688,19 +688,33 @@ def extract_single_speaker_embedding(
     return emb / norm
 
 
+def get_speaker_encoder_weights(cfg: dict[str, Any], n_encoders: int) -> list[float]:
+    raw_weights = cfg.get("speaker_encoder_weights")
+    if isinstance(raw_weights, list) and len(raw_weights) == n_encoders:
+        weights = [max(0.0, float(w)) for w in raw_weights]
+        total = sum(weights)
+        if total > 0:
+            return [w / total for w in weights]
+    return [1.0 / max(n_encoders, 1)] * n_encoders
+
+
 def extract_speaker_embedding(samples: np.ndarray, cfg: dict[str, Any]) -> np.ndarray:
     """
     Extract L2-normalized neural speaker embedding using one or multiple ONNX speaker encoders
-    (e.g., 3D-Speaker CAM++ 512-d + WeSpeaker ResNet34-LM 256-d -> L2-normalized 768-d fusion).
-    Each encoder embedding is L2-normalized independently before concatenation so every encoder
-    contributes equally to cosine geometry.
+    (e.g., 75% 3D-Speaker CAM++ 512-d + 25% WeSpeaker ResNet34-LM 256-d -> L2-normalized 768-d fusion).
+    Each encoder embedding is L2-normalized independently and scaled by sqrt(weight) so the fused
+    cosine similarity equals sum(w_i * cos_i).
     """
     sr = int(cfg["audio"]["sample_rate"])
     model_paths = get_speaker_encoder_paths(cfg)
     if len(model_paths) == 1:
         return extract_single_speaker_embedding(samples, sr, model_paths[0])
 
-    parts = [extract_single_speaker_embedding(samples, sr, mp) for mp in model_paths]
+    weights = get_speaker_encoder_weights(cfg, len(model_paths))
+    parts = [
+        extract_single_speaker_embedding(samples, sr, mp) * np.sqrt(w)
+        for mp, w in zip(model_paths, weights)
+    ]
     fused = np.concatenate(parts, axis=0)
     norm = float(np.linalg.norm(fused)) + 1e-12
     return fused / norm

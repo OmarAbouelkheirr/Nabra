@@ -157,22 +157,45 @@ def extract_balanced_dataset(
     io_workers = min(cpu_count, 12)
     proc_workers = max(2, min(cpu_count // 2, 6))
 
-    # Pass 1: parallel FFmpeg decode & silence scan to determine balanced counts per surah
+    # Pass 1: parallel FFmpeg decode & silence scan (cached on disk by file stat + scan params)
+    cache_dir = PROJECT_ROOT / "models" / "embedding_cache"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    scan_cache_path = cache_dir / "_scan_cache.json"
+    scan_cache: dict[str, list[dict[str, Any]]] = {}
+    if scan_cache_path.exists():
+        try:
+            scan_cache = json.loads(scan_cache_path.read_text(encoding="utf-8"))
+        except Exception:
+            scan_cache = {}
+
     scan_tasks = []
     row_keys: list[str] = []
+    row_scan_keys: list[str] = []
+    candidates_by_row: dict[str, list[dict[str, Any]]] = {}
     for idx, row in enumerate(manifest_df.itertuples(index=False)):
         note = str(row.duplicate_notes) if pd.notna(row.duplicate_notes) else ""
         t_start, t_end = _parse_time_block(note)
         rkey = f"{idx}::{row.file_path}::{note}"
         row_keys.append(rkey)
-        scan_tasks.append(
-            (rkey, str(row.file_path), sr, segment_sec, min_rms, min_active_ratio, active_frame_rms, t_start, t_end)
-        )
+        p_stat = Path(str(row.file_path)).stat()
+        skey = hashlib.sha1(
+            f"{row.file_path}|{p_stat.st_size}|{int(p_stat.st_mtime)}|{sr}|{segment_sec}|{min_rms}|{min_active_ratio}|{active_frame_rms}|{t_start}|{t_end}".encode("utf-8")
+        ).hexdigest()
+        row_scan_keys.append(skey)
+        if skey in scan_cache:
+            candidates_by_row[rkey] = scan_cache[skey]
+        else:
+            scan_tasks.append(
+                (rkey, str(row.file_path), sr, segment_sec, min_rms, min_active_ratio, active_frame_rms, t_start, t_end)
+            )
 
-    candidates_by_row: dict[str, list[dict[str, Any]]] = {}
-    with ThreadPoolExecutor(max_workers=io_workers) as ex:
-        for rkey, valid in ex.map(_decode_and_scan_file, scan_tasks):
-            candidates_by_row[rkey] = valid
+    if scan_tasks:
+        rkey_to_skey = dict(zip(row_keys, row_scan_keys))
+        with ThreadPoolExecutor(max_workers=io_workers) as ex:
+            for rkey, valid in ex.map(_decode_and_scan_file, scan_tasks):
+                candidates_by_row[rkey] = valid
+                scan_cache[rkey_to_skey[rkey]] = valid
+        scan_cache_path.write_text(json.dumps(scan_cache), encoding="utf-8")
 
     # Determine balanced segment count per surah for full-surah reciters, AND adaptive
     # per-reciter segment budget for reciters with fewer recordings so every reciter gets
@@ -192,61 +215,108 @@ def extract_balanced_dataset(
     val_budget = 24
     test_budget = 22
 
-    # Pass 2: load cached file embeddings instantly and extract only new/changed files in parallel
-    cache_dir = PROJECT_ROOT / "models" / "embedding_cache"
-    cache_dir.mkdir(parents=True, exist_ok=True)
+    # Pass 2: extract & cache per encoder (reuses existing CAM++ cache instantly when adding a 2nd encoder!)
     base_seed = int(cfg.get("random_seed", 42))
-
-    extract_tasks = []
-    cached_hits = 0
-    for idx, row in enumerate(manifest_df.itertuples(index=False)):
-        fpath = str(row.file_path)
-        note = str(row.duplicate_notes) if pd.notna(row.duplicate_notes) else ""
-        surah_num = int(row.surah_num)
-        valid = candidates_by_row[row_keys[idx]]
-        n_files_in_split = int(reciter_split_file_counts.get((row.reciter_name, row.split), 1))
-
-        if row.split == "train" and n_files_in_split < len(cfg["splits"]["train"]):
-            # Boost per-file segments for reciters with fewer training recordings!
-            desired = int(np.ceil(train_budget / max(n_files_in_split, 1)))
-            target_n = min(len(valid), desired)
-        elif row.split == "val" and n_files_in_split < len(cfg["splits"]["val"]):
-            target_n = min(len(valid), val_budget)
-        elif row.split == "test" and n_files_in_split < len(cfg["splits"]["test"]):
-            target_n = min(len(valid), test_budget)
-        else:
-            target_n = surah_target_counts[surah_num]
-
-        chosen_indices = pick_spread_indices(len(valid), target_n)
-        chosen_segs = [valid[i] for i in chosen_indices]
-        rec_hash = int(hashlib.sha1(str(row.reciter_name).encode("utf-8")).hexdigest()[:6], 16) % 1000
-        file_seed = base_seed + surah_num * 100 + rec_hash
-        ckey = _cache_key_for_file(fpath, segment_sec, target_n, cfg, file_seed, note=note)
-        cache_file = cache_dir / f"{ckey}.npz"
-        if cache_file.exists():
-            cached_hits += 1
-        extract_tasks.append((row._asdict(), chosen_segs, cfg, segment_sec, file_seed, str(cache_file)))
-
-    segment_rows: list[dict[str, Any]] = []
-    feature_list: list[np.ndarray] = []
-    if cached_hits == len(extract_tasks):
-        for task in extract_tasks:
-            rows_out, feats_out = _extract_file_worker(task)
-            segment_rows.extend(rows_out)
-            feature_list.extend(feats_out)
+    backend = str(cfg.get("feature_backend", "speaker_embedding"))
+    if backend == "speaker_embedding":
+        raw_encoders = cfg.get("speaker_encoder_models")
+        encoder_list = (
+            [str(m) for m in raw_encoders]
+            if isinstance(raw_encoders, list) and raw_encoders
+            else [str(cfg.get("speaker_encoder_model", ""))]
+        )
     else:
-        with ProcessPoolExecutor(max_workers=proc_workers) as pool:
-            for rows_out, feats_out in pool.map(_extract_file_worker, extract_tasks):
-                segment_rows.extend(rows_out)
-                feature_list.extend(feats_out)
+        encoder_list = ["mfcc"]
+
+    per_encoder_mats: list[np.ndarray] = []
+    segment_rows: list[dict[str, Any]] = []
+    total_cached_hits = 0
+    total_task_count = 0
+
+    for enc_idx, enc_rel in enumerate(encoder_list):
+        sub_cfg = (
+            {**cfg, "speaker_encoder_model": enc_rel, "speaker_encoder_models": [enc_rel]}
+            if backend == "speaker_embedding"
+            else cfg
+        )
+        extract_tasks = []
+        cached_hits = 0
+        for idx, row in enumerate(manifest_df.itertuples(index=False)):
+            fpath = str(row.file_path)
+            note = str(row.duplicate_notes) if pd.notna(row.duplicate_notes) else ""
+            surah_num = int(row.surah_num)
+            valid = candidates_by_row[row_keys[idx]]
+            n_files_in_split = int(reciter_split_file_counts.get((row.reciter_name, row.split), 1))
+
+            if row.split == "train" and n_files_in_split < len(cfg["splits"]["train"]):
+                desired = int(np.ceil(train_budget / max(n_files_in_split, 1)))
+                target_n = min(len(valid), desired)
+            elif row.split == "val" and n_files_in_split < len(cfg["splits"]["val"]):
+                target_n = min(len(valid), val_budget)
+            elif row.split == "test" and n_files_in_split < len(cfg["splits"]["test"]):
+                target_n = min(len(valid), test_budget)
+            else:
+                target_n = surah_target_counts[surah_num]
+
+            chosen_indices = pick_spread_indices(len(valid), target_n)
+            chosen_segs = [valid[i] for i in chosen_indices]
+            rec_hash = int(hashlib.sha1(str(row.reciter_name).encode("utf-8")).hexdigest()[:6], 16) % 1000
+            file_seed = base_seed + surah_num * 100 + rec_hash
+            ckey = _cache_key_for_file(fpath, segment_sec, target_n, sub_cfg, file_seed, note=note)
+            cache_file = cache_dir / f"{ckey}.npz"
+            if cache_file.exists():
+                cached_hits += 1
+            extract_tasks.append((row._asdict(), chosen_segs, sub_cfg, segment_sec, file_seed, str(cache_file)))
+
+        total_cached_hits += cached_hits
+        total_task_count += len(extract_tasks)
+        enc_name = Path(enc_rel).name if backend == "speaker_embedding" else "mfcc"
+        print(
+            f"[Encoder {enc_idx + 1}/{len(encoder_list)}] {enc_name}: "
+            f"cache hits {cached_hits}/{len(extract_tasks)}",
+            flush=True,
+        )
+
+        enc_rows: list[dict[str, Any]] = []
+        enc_feats: list[np.ndarray] = []
+        if cached_hits == len(extract_tasks):
+            for task in extract_tasks:
+                rows_out, feats_out = _extract_file_worker(task)
+                enc_rows.extend(rows_out)
+                enc_feats.extend(feats_out)
+        else:
+            done_cnt = 0
+            with ProcessPoolExecutor(max_workers=proc_workers) as pool:
+                for rows_out, feats_out in pool.map(_extract_file_worker, extract_tasks):
+                    enc_rows.extend(rows_out)
+                    enc_feats.extend(feats_out)
+                    done_cnt += 1
+                    if done_cnt % 40 == 0 or done_cnt == len(extract_tasks):
+                        print(f"  -> {enc_name}: {done_cnt}/{len(extract_tasks)} files done", flush=True)
+
+        if enc_idx == 0:
+            segment_rows = enc_rows
+        mat = np.vstack(enc_feats)
+        if backend == "speaker_embedding":
+            mat = mat / (np.linalg.norm(mat, axis=1, keepdims=True) + 1e-12)
+        per_encoder_mats.append(mat)
+
+    if len(per_encoder_mats) == 1:
+        X = per_encoder_mats[0]
+    else:
+        from .audio import get_speaker_encoder_weights
+
+        enc_weights = get_speaker_encoder_weights(cfg, len(per_encoder_mats))
+        weighted = [mat * np.sqrt(w) for mat, w in zip(per_encoder_mats, enc_weights)]
+        X = np.hstack(weighted)
+        X = X / (np.linalg.norm(X, axis=1, keepdims=True) + 1e-12)
 
     extraction_sec = time.perf_counter() - t0
     segments_df = pd.DataFrame(segment_rows)
     segments_df.to_csv(segments_csv_path, index=False, encoding="utf-8-sig")
-    X = np.vstack(feature_list)
     print(
-        f"Prepared {len(segments_df)} segments across {len(manifest_df)} files in {extraction_sec:.1f}s "
-        f"(cache hits: {cached_hits}/{len(manifest_df)})",
+        f"Prepared {len(segments_df)} segments ({X.shape[1]}-d) across {len(manifest_df)} files in {extraction_sec:.1f}s "
+        f"(cache hits: {total_cached_hits}/{total_task_count})",
         flush=True,
     )
     return segments_df, X, round(extraction_sec, 3)
@@ -457,7 +527,7 @@ def run_experiment(
 
     # 1. Tune SVM (RBF) inside train with GroupKFold by surah
     svm_grid = (
-        [{"C": c, "gamma": g} for c in [1.0, 2.0, 5.0] for g in ["scale", 1.5]]
+        [{"C": c, "gamma": g} for c in [2.0, 5.0] for g in ["scale", 1.5]]
         if use_l2
         else [{"C": c, "gamma": g} for c in [0.5, 1.0, 2.0, 5.0, 10.0] for g in ["scale", 0.002, 0.005, 0.01]]
     )
@@ -662,6 +732,8 @@ def run_experiment(
             "config_snapshot": {
                 "audio": cfg["audio"],
                 "mfcc": cfg["mfcc"],
+                "speaker_encoder_models": cfg.get("speaker_encoder_models", [cfg.get("speaker_encoder_model")]),
+                "speaker_encoder_weights": cfg.get("speaker_encoder_weights", [1.0]),
                 "unknown_label": cfg["unknown_label"],
             },
         }
@@ -676,6 +748,8 @@ def run_experiment(
             "config_snapshot": {
                 "audio": cfg["audio"],
                 "mfcc": cfg["mfcc"],
+                "speaker_encoder_models": cfg.get("speaker_encoder_models", [cfg.get("speaker_encoder_model")]),
+                "speaker_encoder_weights": cfg.get("speaker_encoder_weights", [1.0]),
                 "unknown_label": cfg["unknown_label"],
             },
         }
