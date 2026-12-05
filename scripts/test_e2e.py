@@ -116,10 +116,14 @@ def main() -> None:
         print(f"[UPLOAD] {expected_label} -> {data['reciter_name']} (score={data['ranking_score']}, pass={passed})")
 
     # 4. Simulated mic tests (10s WebM/Opus, same format as Chrome MediaRecorder)
+    husary_test_file = str(
+        manifest_df[(manifest_df["split"] == "test") & (manifest_df["reciter_name"] == "محمود خليل الحصري")].iloc[0]["file_path"]
+    )
     sim_mic_cases = [
         ("عبد الباسط عبد الصمد", str(audio_root / "عبد الباسط" / "088.mp3"), 30.0, True),
         ("مشاري العفاسي", str(audio_root / "مشاري راشد" / "88 الغاشية.mp3"), 25.0, True),
-        ("ياسر الدوسري (غير معروف)", str(audio_root / "ياسر الدوسري" / "089.mp3"), 35.0, False),
+        ("ياسر الدوسري", str(audio_root / "ياسر الدوسري" / "089.mp3"), 35.0, True),
+        ("محمود خليل الحصري", husary_test_file, 35.0, True),
     ]
 
     sim_mic_results = []

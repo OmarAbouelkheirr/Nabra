@@ -91,6 +91,10 @@ def _extract_file_worker(
     if cache_path.exists():
         data = np.load(cache_path, allow_pickle=True)
         rows_out = json.loads(str(data["rows_json"].item()))
+        for r in rows_out:
+            r["role"] = row_dict["role"]
+            r["is_known"] = bool(row_dict["is_known"])
+            r["split"] = row_dict["split"]
         feats_arr = data["features"]
         return rows_out, [feats_arr[i] for i in range(feats_arr.shape[0])]
 
@@ -491,6 +495,8 @@ def compute_svm_ranking_scores(model: Pipeline, X: np.ndarray) -> tuple[np.ndarr
     Compute raw SVM OvR decision_function scores for each sample.
     Returns (predicted_labels, top_score_per_sample).
     """
+    if len(X) == 0:
+        return np.empty((0,), dtype=object), np.empty((0,), dtype=np.float64)
     dec = model.decision_function(X)
     classes = model.named_steps["clf"].classes_
     if dec.ndim == 1:
@@ -503,11 +509,32 @@ def compute_svm_ranking_scores(model: Pipeline, X: np.ndarray) -> tuple[np.ndarr
     return preds, top_scores.astype(np.float64)
 
 
+def compute_svm_impostor_scores(model: Pipeline, X: np.ndarray, y_true: np.ndarray) -> np.ndarray:
+    """
+    For each known validation sample, compute the highest OvR SVM score among all non-target classes
+    (j != y_true). Used as an empirical impostor distribution for threshold tuning when all reciters
+    are enrolled as known.
+    """
+    if len(X) == 0:
+        return np.empty((0,), dtype=np.float64)
+    dec = model.decision_function(X)
+    classes = model.named_steps["clf"].classes_
+    class_to_idx = {str(c): i for i, c in enumerate(classes)}
+    masked = dec.copy()
+    for row_i, lbl in enumerate(y_true):
+        col = class_to_idx.get(str(lbl))
+        if col is not None:
+            masked[row_i, col] = -np.inf
+    return np.max(masked, axis=1).astype(np.float64)
+
+
 def compute_knn_scores(model: Pipeline, X: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """
     For KNN, return predicted labels and negative mean distance to k neighbors
     (higher = closer to training manifold).
     """
+    if len(X) == 0:
+        return np.empty((0,), dtype=object), np.empty((0,), dtype=np.float64)
     scaler = model.named_steps["scaler"]
     clf: KNeighborsClassifier = model.named_steps["clf"]
     X_scaled = scaler.transform(X)
@@ -528,6 +555,23 @@ def tune_rejection_threshold(
     maximizing balanced accuracy between known acceptance (correctly identified & accepted)
     and unknown rejection.
     """
+    if len(unknown_scores) == 0:
+        # Fallback when no separate unknown reciters exist: choose a conservative threshold
+        # at the 10th percentile of correctly classified validation samples.
+        valid_scores = known_scores[known_correct_mask]
+        thr = float(np.percentile(valid_scores if len(valid_scores) > 0 else known_scores, 10))
+        known_accept = known_scores >= thr
+        known_correct_accept = np.logical_and(known_accept, known_correct_mask)
+        return {
+            "threshold": round(thr, 6),
+            "val_known_accept_rate": round(float(np.mean(known_accept)), 4),
+            "val_known_correct_accept_rate": round(float(np.mean(known_correct_accept)), 4),
+            "val_known_false_reject_rate": round(1.0 - float(np.mean(known_accept)), 4),
+            "val_unknown_reject_rate": None,
+            "val_unknown_false_accept_rate": None,
+            "val_balanced_score": round(float(np.mean(known_correct_accept)), 4),
+        }
+
     all_scores = np.concatenate([known_scores, unknown_scores])
     uniq = np.unique(all_scores)
     # Candidate thresholds at midpoints between sorted unique scores
@@ -592,12 +636,29 @@ def evaluate_model_with_threshold(
     known_correct_after_rej = np.logical_and(known_accepted, preds_known == y_true_known)
     known_wrong_after_rej = np.logical_and(known_accepted, preds_known != y_true_known)
 
-    unknown_accepted = scores_unknown >= threshold
-    unknown_rejected = ~unknown_accepted
-
-    unknown_assigned_counts: dict[str, int] = {}
-    for lbl in preds_unknown[unknown_accepted]:
-        unknown_assigned_counts[str(lbl)] = unknown_assigned_counts.get(str(lbl), 0) + 1
+    if len(scores_unknown) > 0:
+        unknown_accepted = scores_unknown >= threshold
+        unknown_rejected = ~unknown_accepted
+        unknown_assigned_counts: dict[str, int] = {}
+        for lbl in preds_unknown[unknown_accepted]:
+            unknown_assigned_counts[str(lbl)] = unknown_assigned_counts.get(str(lbl), 0) + 1
+        unk_block = {
+            "n_segments": int(len(scores_unknown)),
+            "correctly_rejected": int(np.sum(unknown_rejected)),
+            "falsely_accepted": int(np.sum(unknown_accepted)),
+            "rejection_rate": round(float(np.mean(unknown_rejected)), 4),
+            "false_accept_rate": round(float(np.mean(unknown_accepted)), 4),
+            "falsely_assigned_to": unknown_assigned_counts,
+        }
+    else:
+        unk_block = {
+            "n_segments": 0,
+            "correctly_rejected": 0,
+            "falsely_accepted": 0,
+            "rejection_rate": None,
+            "false_accept_rate": None,
+            "falsely_assigned_to": {},
+        }
 
     return {
         "closed_set": {
@@ -617,14 +678,7 @@ def evaluate_model_with_threshold(
             "correct_after_rejection_rate": round(float(np.mean(known_correct_after_rej)), 4),
             "false_reject_rate": round(float(np.mean(known_rejected)), 4),
         },
-        "open_set_unknown": {
-            "n_segments": int(len(scores_unknown)),
-            "correctly_rejected": int(np.sum(unknown_rejected)),
-            "falsely_accepted": int(np.sum(unknown_accepted)),
-            "rejection_rate": round(float(np.mean(unknown_rejected)), 4),
-            "false_accept_rate": round(float(np.mean(unknown_accepted)), 4),
-            "falsely_assigned_to": unknown_assigned_counts,
-        },
+        "open_set_unknown": unk_block,
     }
 
 
@@ -747,13 +801,19 @@ def run_experiment(
         compute_svm_ranking_scores(svm_pipe, sample_x)
     svm_single_pred_ms = ((time.perf_counter() - t_pred_start) / 50.0) * 1000.0
 
-    # Validation threshold selection for SVM (4 known + Al-Husary)
+    # Validation threshold selection for SVM (uses held-out unknown reciters if present,
+    # otherwise uses non-target OvR impostor scores from validation known samples).
     svm_val_known_preds, svm_val_known_scores = compute_svm_ranking_scores(svm_pipe, X_val_known)
     svm_val_unk_preds, svm_val_unk_scores = compute_svm_ranking_scores(svm_pipe, X_val_unk)
+    svm_val_thr_unk_scores = (
+        svm_val_unk_scores
+        if len(svm_val_unk_scores) > 0
+        else compute_svm_impostor_scores(svm_pipe, X_val_known, y_val_known)
+    )
     svm_thr_info = tune_rejection_threshold(
         known_scores=svm_val_known_scores,
         known_correct_mask=(svm_val_known_preds == y_val_known),
-        unknown_scores=svm_val_unk_scores,
+        unknown_scores=svm_val_thr_unk_scores,
     )
     svm_threshold = svm_thr_info["threshold"]
 
@@ -975,9 +1035,9 @@ def run_experiment(
                 "known_min": round(float(np.min(svm_val_known_scores)), 4),
                 "known_median": round(float(np.median(svm_val_known_scores)), 4),
                 "known_max": round(float(np.max(svm_val_known_scores)), 4),
-                "unknown_min": round(float(np.min(svm_val_unk_scores)), 4),
-                "unknown_median": round(float(np.median(svm_val_unk_scores)), 4),
-                "unknown_max": round(float(np.max(svm_val_unk_scores)), 4),
+                "unknown_min": round(float(np.min(svm_val_thr_unk_scores)), 4) if len(svm_val_thr_unk_scores) > 0 else None,
+                "unknown_median": round(float(np.median(svm_val_thr_unk_scores)), 4) if len(svm_val_thr_unk_scores) > 0 else None,
+                "unknown_max": round(float(np.max(svm_val_thr_unk_scores)), 4) if len(svm_val_thr_unk_scores) > 0 else None,
             },
             "val": svm_val_eval,
             "test": svm_test_eval,

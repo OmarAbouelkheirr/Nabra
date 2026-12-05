@@ -179,12 +179,12 @@
     {
       "name": "محمود خليل الحصري",
       "folder": "الحصري",
-      "role": "unknown_val"
+      "role": "known"
     },
     {
       "name": "ياسر الدوسري",
       "folder": "ياسر الدوسري",
-      "role": "unknown_test"
+      "role": "known"
     }
   ],
   "splits": {
