@@ -366,7 +366,7 @@
 <body>
   <main class="card">
     <img class="app-logo" src="/static/nabra_icon.png" alt="نبرة" />
-    <div class="badge">تعرّف محلي على الصوت • Speaker Embeddings + SVM</div>
+    <div class="badge">تعرّف فوري على قارئ القرآن بدون إنترنت</div>
     <h1>نبرة</h1>
     <p class="subtitle">
       سجّل ١٠ ثواني من التلاوة بالمايك أو ارفع ملفًا صوتيًا، ليعرض التطبيق اسم القارئ المرجّح أو «القارئ غير معروف».
@@ -400,7 +400,7 @@
       <div id="resultName" class="result-name">—</div>
       <div id="resultMeta" class="result-meta"></div>
       <div id="candidatesWrap" class="candidates-wrap">
-        <div class="candidates-title">أقرب القرّاء المرشّحين (حسب درجة الترجيح)</div>
+        <div class="candidates-title">أقرب ثلاثة قرّاء</div>
         <ol id="candidatesList" class="candidates-list"></ol>
       </div>
     </section>
@@ -408,7 +408,7 @@
     <div id="errorBox" class="error-box" role="alert"></div>
 
     <footer class="footer">
-      <div>القرّاء المدرَّب عليهم الموديل حاليًا:</div>
+      <div>القرّاء المتاحون حاليًا:</div>
       <div id="recitersList" class="reciters-list">
         <span class="reciter-pill">عبدالله كامل</span>
         <span class="reciter-pill">عبد الباسط عبد الصمد</span>
@@ -458,16 +458,13 @@
       resultBox.classList.remove("known", "unknown");
       resultBox.classList.add("visible", data.is_known ? "known" : "unknown");
       resultName.textContent = data.reciter_name;
-      const winCount = data.clip_info && data.clip_info.window_count ? data.clip_info.window_count : 1;
-      resultMeta.innerHTML = `
-        <span>درجة الترجيح: <strong>${data.ranking_score}</strong></span>
-        <span>حدّ القبول: <strong>${data.threshold}</strong></span>
-        <span>النوافذ المحللة: <strong>${winCount}</strong></span>
-        <span>زمن التحليل: <strong>${data.elapsed_ms} ms</strong></span>
-      `;
+      resultMeta.textContent = data.is_known
+        ? "تم التعرّف على القارئ"
+        : "لم نتمكن من مطابقة الصوت مع القرّاء المسجلين.";
 
       if (!data.is_known && Array.isArray(data.top_candidates) && data.top_candidates.length > 0) {
         candidatesList.innerHTML = data.top_candidates
+          .slice(0, 3)
           .map(
             (c, idx) => `
               <li class="candidate-item">
@@ -475,7 +472,6 @@
                   <span class="rank-num">${idx + 1}</span>
                   <span>${c.reciter_name}</span>
                 </span>
-                <span class="candidate-score">${c.ranking_score >= 0 ? "+" : ""}${c.ranking_score}</span>
               </li>
             `
           )

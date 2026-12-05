@@ -56,7 +56,7 @@ void main() {
     expect(find.byType(ErrorWidget), findsNothing);
   });
 
-  testWidgets('ResultPage renders known and unknown reciters cleanly in both themes', (tester) async {
+  testWidgets('ResultPage hides closest list and technical numbers when reciter is known', (tester) async {
     const prediction = Prediction(
       reciterName: 'عبد الباسط عبد الصمد',
       isKnown: true,
@@ -77,12 +77,45 @@ void main() {
 
     await tester.pumpWidget(_wrap(const ResultPage(prediction: prediction), brightness: Brightness.dark));
     await tester.pumpAndSettle();
-    expect(find.byType(ErrorWidget), findsNothing);
-    expect(find.text('عبد الباسط عبد الصمد'), findsAtLeastNWidgets(1));
-    expect(find.text('أقرب ثلاثة ترشيحات'), findsOneWidget);
 
-    await tester.pumpWidget(_wrap(const ResultPage(prediction: prediction), brightness: Brightness.light));
-    await tester.pumpAndSettle();
     expect(find.byType(ErrorWidget), findsNothing);
+    expect(find.text('عبد الباسط عبد الصمد'), findsOneWidget);
+    expect(find.text('أقرب ثلاثة قرّاء'), findsNothing);
+    expect(find.text('محمد صديق المنشاوي'), findsNothing);
+    expect(find.textContaining('0.842'), findsNothing);
+    expect(find.textContaining('الهامش'), findsNothing);
+  });
+
+  testWidgets('ResultPage shows top 3 reciters without technical scores when reciter is unknown', (tester) async {
+    const prediction = Prediction(
+      reciterName: 'القارئ غير معروف',
+      isKnown: false,
+      rankingScore: -0.215,
+      threshold: 0.010,
+      top: [
+        Candidate('عبد الباسط عبد الصمد', -0.215),
+        Candidate('محمد صديق المنشاوي', -0.412),
+        Candidate('مصطفى إسماعيل', -0.601),
+      ],
+      originalDurationSec: 10.0,
+      usedStartSec: 0.0,
+      usedDurationSec: 10.0,
+      elapsedMs: 420,
+      windowCount: 4,
+      windowMode: 'multi_window_mic',
+    );
+
+    await tester.pumpWidget(_wrap(const ResultPage(prediction: prediction), brightness: Brightness.dark));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ErrorWidget), findsNothing);
+    expect(find.text('القارئ غير معروف'), findsOneWidget);
+    expect(find.text('أقرب ثلاثة قرّاء'), findsOneWidget);
+    expect(find.text('عبد الباسط عبد الصمد'), findsOneWidget);
+    expect(find.text('محمد صديق المنشاوي'), findsOneWidget);
+    expect(find.text('مصطفى إسماعيل'), findsOneWidget);
+    expect(find.textContaining('-0.215'), findsNothing);
+    expect(find.textContaining('-0.412'), findsNothing);
+    expect(find.textContaining('الهامش'), findsNothing);
   });
 }

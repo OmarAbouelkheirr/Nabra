@@ -21,7 +21,7 @@ enum _Phase { loading, ready, recording, analyzing, failed }
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   final _engine = ReciterEngine();
   _Phase _phase = _Phase.loading;
-  String _status = 'تجهيز الموديل على الجهاز';
+  String _status = 'جاري تجهيز التطبيق...';
   String? _failure;
   double _level = 0;
   int _elapsedMs = 0;
@@ -55,7 +55,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Future<void> _load() async {
     setState(() {
       _phase = _Phase.loading;
-      _status = 'تجهيز الموديل على الجهاز...';
+      _status = 'جاري تجهيز التطبيق...';
       _failure = null;
     });
     try {
@@ -121,7 +121,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
     setState(() {
       _phase = _Phase.analyzing;
-      _status = 'بنحلّل التسجيل...';
+      _status = 'جاري التعرّف على القارئ...';
     });
     try {
       final samples = await DeviceAudio.stopMic();
@@ -150,7 +150,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     try {
       final samples = await DeviceAudio.decode(path);
       if (!mounted) return;
-      setState(() => _status = 'بنحلّل البصمة الصوتية...');
+      setState(() => _status = 'جاري التعرّف على القارئ...');
       await _identify(samples);
     } catch (error) {
       if (!mounted) return;
@@ -313,7 +313,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       Icon(Icons.error_outline_rounded, size: 42, color: scheme.error),
                       const SizedBox(height: 12),
                       Text(
-                        _failure ?? 'تعذّر تجهيز الموديل.',
+                        _failure ?? 'تعذّر تشغيل التطبيق.',
                         textAlign: TextAlign.center,
                         style: text.bodyLarge,
                       ),
