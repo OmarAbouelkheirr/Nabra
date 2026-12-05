@@ -1,11 +1,23 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/prediction.dart';
+import '../history/history_view.dart';
 
 class ResultPage extends StatelessWidget {
-  const ResultPage({super.key, required this.prediction});
+  const ResultPage({
+    super.key,
+    required this.prediction,
+    this.fromHistory = false,
+    this.whenLabel,
+    this.sourceLabel,
+    this.fileName,
+  });
 
   final Prediction prediction;
+  final bool fromHistory;
+  final String? whenLabel;
+  final String? sourceLabel;
+  final String? fileName;
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +34,7 @@ class ResultPage extends StatelessWidget {
     final heroAccent = known ? scheme.primary : scheme.error;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('النتيجة')),
+      appBar: AppBar(title: Text(fromHistory ? 'تلاوة محفوظة' : 'النتيجة')),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
@@ -78,15 +90,12 @@ class ResultPage extends StatelessWidget {
                               color: scheme.onSurface,
                             ),
                           ),
+                          _contextBlock(context, centered: true),
                         ],
                       ),
                     ),
                     const Spacer(),
-                    FilledButton.icon(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: const Text('محاولة جديدة'),
-                    ),
+                    _action(context),
                   ],
                 )
               : ListView(
@@ -143,6 +152,7 @@ class ResultPage extends StatelessWidget {
                               height: 1.55,
                             ),
                           ),
+                          _contextBlock(context, centered: false),
                         ],
                       ),
                     ),
@@ -199,15 +209,65 @@ class ResultPage extends StatelessWidget {
                       ),
                     ],
                     const SizedBox(height: 28),
-                    FilledButton.icon(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: const Text('محاولة جديدة'),
-                    ),
+                    _action(context),
                   ],
                 ),
         ),
       ),
+    );
+  }
+
+  Widget _contextBlock(BuildContext context, {required bool centered}) {
+    if (!fromHistory) return const SizedBox.shrink();
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final parts = <String>[
+      if (whenLabel != null && whenLabel!.trim().isNotEmpty) whenLabel!.trim(),
+      if (sourceLabel != null && sourceLabel!.trim().isNotEmpty) sourceLabel!.trim(),
+    ];
+    final name = fileName?.trim();
+    if (parts.isEmpty && (name == null || name.isEmpty)) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Column(
+        crossAxisAlignment: centered ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+        children: [
+          if (parts.isNotEmpty)
+            Text(
+              parts.join(' · '),
+              textAlign: centered ? TextAlign.center : TextAlign.start,
+              style: text.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+                height: 1.5,
+              ),
+            ),
+          if (name != null && name.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              name,
+              textAlign: centered ? TextAlign.center : TextAlign.start,
+              textDirection: fileNameTextDirection(name),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _actionIcon(BuildContext context) {
+    final icon = Icon(fromHistory ? Icons.arrow_back_rounded : Icons.refresh_rounded);
+    if (!fromHistory || Directionality.of(context) != TextDirection.rtl) return icon;
+    return Transform.flip(flipX: true, child: icon);
+  }
+
+  Widget _action(BuildContext context) {
+    return FilledButton.icon(
+      onPressed: () => Navigator.of(context).pop(),
+      icon: _actionIcon(context),
+      label: Text(fromHistory ? 'رجوع' : 'محاولة جديدة'),
     );
   }
 }
